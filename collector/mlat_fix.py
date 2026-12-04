@@ -115,6 +115,7 @@ REF_SEEN_SEC    = 60.0   # the reference count shown on the map looks this far b
 # least that far off (the check sees only the part across the line of sight).
 PCHK_SEC, PCHK_MIN_N, PCHK_NS = 120.0, 15, 1000.0
 PCHK_KEEP = 3600.0       # a listed aircraft stays in the list this long after it last failed the check
+STAT_SKIP_OFF = True     # our fix is not compared with a position that is on that list at the moment (from 2026-12-04)
 PCHK_OWN_M = 2000.0      # our own fix is shown beside a listed position only when it is resolved and states at most this error
 SHORT_NS     = 56_000   # counter receivers: stamp of a 56-bit reply minus this
 GOOD_NACP, GOOD_NIC = 8, 7
@@ -148,7 +149,19 @@ RES_SEP_MPS  = 30.0     # … and the other hypothesis is this much worse
 RES_DROP_MPS = 75.0     # a single track whose motion is this far from the reported one is dropped (the mirror solution);
                         # a limit of its own from 2026-11-23 — before, three times RES_OK_MPS
 VEL_FRESH    = 15.0     # s: reported speed / track used
-SINGLE_OK_SEC = 60.0    # a single hypothesis this old counts as the position without a motion check
+SINGLE_OK_SEC = 60.0    # a single hypothesis this old counts as the position without a motion check …
+# … but only when it really is the only one (from 2026-12-04).  With three receivers the time differences have, as a
+# rule, two solutions.  When the other one lies too far away or is too poorly determined to be used (MAX_RANGE_M,
+# MAX_EXP_M) it was simply left out, and the one that remained became "the position" by its age alone — for an
+# aircraft far outside the receivers that is the wrong one, a slow track close to the receivers (4 Dec 2026: wide-body
+# aircraft at cruise level some 240 km away shown 13-22 km from the airport, stated error 50 m).  Now the other
+# solution is looked for as long as a single track waits, and while there is one the track stays unresolved unless
+# its motion confirms it.
+SINGLE_ALONE  = True     # False = as before
+OTHER_EVERY   = 20.0     # s between the searches for another solution while a single track waits
+OTHER_SEP_M   = 3000.0   # a solution this far from the track is another one
+OTHER_MAX_M   = 600e3    # … up to this far from the airport (the starts reach 300 km) …
+OTHER_RES_M   = 50.0     # … when it really solves the time differences (rms residual, m)
 # The motion check in turns (2026-11-23).  A track's own motion is the chord between the first and the last third of
 # its history — a velocity averaged over 12 s and more, centred well in the past — and it was compared with the
 # velocity the aircraft reports NOW (in fact 4 s after the fix: the fix is solved DELAY late).  In a turn the two
@@ -1577,6 +1590,9 @@ class Fixer:
         self._judge(a, t, ls)
         if len(rx) > 3 and len(a["hyps"]) == 1:
             a["res"] = True                        # four receivers: the fix checks itself
+            a["other"] = False
+        elif SINGLE_ALONE and len(a["hyps"]) == 1 and not a["res"] and t - a.get("oth_t", 0.0) >= OTHER_EVERY:
+            self._others(a, a["hyps"][0], rx, h, t)
         hy = a["hyps"][0] if a["hyps"] else None
         if hy is None or hy.get("tu") != t:
             return
@@ -1584,18 +1600,28 @@ class Fixer:
 
     def _init(self, a: dict, rx: list, sg: list, h: float, t: float) -> None:
         found = []
+        left = []                                  # solutions that exist but cannot be used (too far / too poor)
         for e0, n0 in _STARTS:
             s = solve(self.fr, rx, h, e0, n0)
-            if s is None or math.hypot(s[0], s[1]) > MAX_RANGE_M:
+            if s is None:
                 continue
             if len(rx) > 3 and s[2] > 600.0:
+                continue
+            if math.hypot(s[0], s[1]) > MAX_RANGE_M:
+                if math.hypot(s[0], s[1]) <= OTHER_MAX_M and s[2] <= OTHER_RES_M:
+                    left.append(s)
                 continue
             if any(math.hypot(s[0] - f[0], s[1] - f[1]) < 300.0 for f in found):
                 continue
             ex = expected_error(self.fr, sg, h, s[0], s[1])
             if ex is None or ex > MAX_EXP_M:
+                if s[2] <= OTHER_RES_M:
+                    left.append(s)
                 continue
             found.append(s)
+        if len(rx) == 3:
+            a["other"] = any(all(math.hypot(s[0] - f[0], s[1] - f[1]) > OTHER_SEP_M for f in found) for s in left)
+            a["oth_t"] = t
         for s in found:
             cv = fix_cov(self.fr, sg, h, s[0], s[1]) if KF_ON else None
             if any(math.hypot(s[0] - hy["e"], s[1] - hy["n"]) < 3000.0 for hy in a["hyps"]):
@@ -1613,6 +1639,21 @@ class Fixer:
                                       [0.0, 0.0, 250.0 ** 2, 0.0], [0.0, 0.0, 0.0, 250.0 ** 2]]
         if found:
             self.c["init"] += 1
+
+    def _others(self, a: dict, hy: dict, rx: list, h: float, t: float) -> None:
+        """Is there another solution of the same time differences than the single track's?  (Three receivers; one
+        that is too far or too poorly determined to be used counts: the aircraft may be there.)"""
+        a["oth_t"] = t
+        dt = t - hy["t"]
+        pe, pn = hy["e"] + hy["ve"] * dt, hy["n"] + hy["vn"] * dt
+        for e0, n0 in _STARTS:
+            s = solve(self.fr, rx, h, e0, n0)
+            if s is None or s[2] > OTHER_RES_M or math.hypot(s[0], s[1]) > OTHER_MAX_M:
+                continue
+            if math.hypot(s[0] - pe, s[1] - pn) > OTHER_SEP_M:
+                a["other"] = True
+                return
+        a["other"] = False
 
     def _judge(self, a: dict, t: float, ls: dict) -> None:
         """Drop silent hypotheses; choose between two by the reported motion."""
@@ -1696,12 +1737,19 @@ class Fixer:
         self.t_fix = self.now
         a["n"] += 1
         # unresolved: two candidates, or one that is neither confirmed by its motion nor old enough
-        amb = len(a["hyps"]) > 1 or bool(a.get("doubt")) or not (a["res"] or t - hy["t0"] >= SINGLE_OK_SEC)
+        amb = len(a["hyps"]) > 1 or bool(a.get("doubt")) or not (
+            a["res"] or (t - hy["t0"] >= SINGLE_OK_SEC and not (SINGLE_ALONE and a.get("other"))))
         if amb:
             self.c["ambiguous"] += 1
         err_raw = err_trk = dist = None
         tr = self._truth(ls, t) if self._good(ls) else None
-        if tr is not None:
+        # a broadcast position that does not fit the time differences (the list of the position check) is no
+        # yardstick for our fix, whatever accuracy it reports (from 2026-12-04; 4 Dec 2026 12 UTC: 844 "errors" of
+        # 1 340 km in the hour's outer band, from false positions reported with full accuracy)
+        sp = self.susp.get(icao) if STAT_SKIP_OFF else None
+        if tr is not None and sp is not None and abs(t - sp.get("t", -1e9)) <= PCHK_SEC:
+            self.c["cmp_off"] += 1
+        elif tr is not None:
             err_raw = math.hypot(hy["raw"][0] - tr[0], hy["raw"][1] - tr[1])
             err_trk = math.hypot(e - tr[0], n - tr[1])
             a["errs"].append(err_trk)
@@ -1758,7 +1806,7 @@ class Fixer:
             if not a["trk"] or t - a["trk"][-1][0] >= TRACK_STEP:
                 a["trk"].append(pt)
                 trk_r = ls.get("track")
-                if tr is not None and not amb and trk_r is not None:
+                if tr is not None and err_raw is not None and not amb and trk_r is not None:
                     # where the single fix lies from the own position: along and across the flight direction
                     de, dn = hy["raw"][0] - tr[0], hy["raw"][1] - tr[1]
                     br = math.radians(float(trk_r))
