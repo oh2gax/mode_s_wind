@@ -154,7 +154,8 @@ SINGLE_OK_SEC = 60.0    # a single hypothesis this old counts as the position wi
 # rule, two solutions.  When the other one lies too far away or is too poorly determined to be used (MAX_RANGE_M,
 # MAX_EXP_M) it was simply left out, and the one that remained became "the position" by its age alone — for an
 # aircraft far outside the receivers that is the wrong one, a slow track close to the receivers (4 Dec 2026: wide-body
-# aircraft at cruise level some 240 km away shown 13-22 km from the airport, stated error 50 m).  Now the other
+# aircraft at cruise level shown 13-22 km from the airport at about 20 kt, stated error 50 m; one of them was
+# 236 km away five minutes later).  Now the other
 # solution is looked for as long as a single track waits, and while there is one the track stays unresolved unless
 # its motion confirms it.
 SINGLE_ALONE  = True     # False = as before
@@ -162,6 +163,15 @@ OTHER_EVERY   = 20.0     # s between the searches for another solution while a s
 OTHER_SEP_M   = 3000.0   # a solution this far from the track is another one
 OTHER_MAX_M   = 600e3    # … up to this far from the airport (the starts reach 300 km) …
 OTHER_RES_M   = 50.0     # … when it really solves the time differences (rms residual, m)
+# A single unresolved track that hardly moves is not an aircraft (from 2026-12-04, evening).  The wrong solution of an
+# aircraft far outside the receivers lies close to them and creeps along; on 15 recorded hours, of the single
+# unresolved tracks that had run for half a minute at 5 000 ft or higher with an own speed under 100 kt, 1 167 were
+# more than 3 km from the aircraft and 2 were within 1 km.  Such a track is not shown: no fix is counted, its points
+# are taken off the map, and it comes back the moment it moves like an aircraft or is resolved.  Below SLOW_OFF_FT
+# nothing is hidden (helicopters and light aircraft do fly that slowly).
+SLOW_OFF_KT   = 100.0    # 0 = off
+SLOW_OFF_FT   = 5000.0   # pressure altitude from which the rule applies
+SLOW_OFF_SEC  = 30.0     # the track must have run this long
 # The motion check in turns (2026-11-23).  A track's own motion is the chord between the first and the last third of
 # its history — a velocity averaged over 12 s and more, centred well in the past — and it was compared with the
 # velocity the aircraft reports NOW (in fact 4 s after the fix: the fix is solved DELAY late).  In a turn the two
@@ -483,6 +493,22 @@ def _kf_update(x: list, P: list, i0: int, z0: float, z1: float, r11: float, r12:
 
 _STARTS = [(0.0, 0.0)] + [(r * math.sin(math.radians(b)), r * math.cos(math.radians(b)))
                           for r in (20e3, 60e3, 120e3, 200e3, 300e3) for b in range(0, 360, 45)]
+
+
+def _hist_velocity(hy: dict):
+    """A track's own velocity (east, north; m/s): the last third of its fixes of the last seconds against the first
+    third, else the filter's; None while there is too little."""
+    hi = hy["hist"]
+    if len(hi) >= 6 and hi[-1][0] - hi[0][0] >= 8.0:
+        k = max(2, len(hi) // 3)
+        h0, h1 = list(hi)[:k], list(hi)[-k:]
+        dtm = (sum(p[0] for p in h1) - sum(p[0] for p in h0)) / k
+        if dtm > 3.0:
+            return ((sum(p[1] for p in h1) - sum(p[1] for p in h0)) / k / dtm,
+                    (sum(p[2] for p in h1) - sum(p[2] for p in h0)) / k / dtm)
+    if hy["k"] >= 8:
+        return (hy["ve"], hy["vn"])
+    return None
 
 
 # ── statistics of the fixes (from 2026-11-19, the MLAT tab's Charts view) ───
@@ -1730,15 +1756,26 @@ class Fixer:
 
     def _emit(self, icao, a, hy, t, h, alt, sg, ls, nrx) -> None:
         e, n = hy["e"], hy["n"]
+        # unresolved: two candidates, or one that is neither confirmed by its motion nor old enough
+        amb = len(a["hyps"]) > 1 or bool(a.get("doubt")) or not (
+            a["res"] or (t - hy["t0"] >= SINGLE_OK_SEC and not (SINGLE_ALONE and a.get("other"))))
+        if (SLOW_OFF_KT > 0.0 and amb and len(a["hyps"]) == 1 and alt >= SLOW_OFF_FT
+                and t - hy["t0"] >= SLOW_OFF_SEC):
+            v0 = _hist_velocity(hy)
+            if v0 is not None and math.hypot(v0[0], v0[1]) < SLOW_OFF_KT * KT:
+                self.c["slow"] += 1
+                if not a.get("off"):
+                    with self._lock:
+                        a["off"] = True            # public() leaves the aircraft out; its track's points go
+                        a["trk"] = deque(p for p in a["trk"] if p[7] != hy["id"])
+                return
+        a["off"] = False
         exp = expected_error(self.fr, sg, h, e, n)
         if exp is not None and EXP_FLOOR_M > 0.0:
             exp = math.hypot(exp, EXP_FLOOR_M)
         self.c["fix"] += 1
         self.t_fix = self.now
         a["n"] += 1
-        # unresolved: two candidates, or one that is neither confirmed by its motion nor old enough
-        amb = len(a["hyps"]) > 1 or bool(a.get("doubt")) or not (
-            a["res"] or (t - hy["t0"] >= SINGLE_OK_SEC and not (SINGLE_ALONE and a.get("other"))))
         if amb:
             self.c["ambiguous"] += 1
         err_raw = err_trk = dist = None
@@ -1760,17 +1797,7 @@ class Fixer:
         lat, lon = self.fr.ll(e, n, h)
         # the track's own speed and direction (for the map's speed vector and label): from the
         # first and last third of the hypothesis' fixes of the last seconds, else the filter's
-        vel = None
-        hi = hy["hist"]
-        if len(hi) >= 6 and hi[-1][0] - hi[0][0] >= 8.0:
-            k = max(2, len(hi) // 3)
-            h0, h1 = list(hi)[:k], list(hi)[-k:]
-            dtm = (sum(p[0] for p in h1) - sum(p[0] for p in h0)) / k
-            if dtm > 3.0:
-                vel = ((sum(p[1] for p in h1) - sum(p[1] for p in h0)) / k / dtm,
-                       (sum(p[2] for p in h1) - sum(p[2] for p in h0)) / k / dtm)
-        if vel is None and hy["k"] >= 8:
-            vel = (hy["ve"], hy["vn"])
+        vel = _hist_velocity(hy)
         rgs = ls.get("groundspeed") if (ls.get("vel_ts") is not None and abs(t - ls["vel_ts"]) <= VEL_FRESH) else None
         pt = [round(t, 1), round(lat, 5), round(lon, 5), int(alt),
               None if exp is None else int(min(exp, 99999)), None if err_trk is None else int(err_trk), 1 if amb else 0,
@@ -1895,7 +1922,7 @@ class Fixer:
         with self._lock:
             for icao, a in self.ac.items():
                 last = a["last"]
-                if last is None or now - last[0] > win:
+                if last is None or now - last[0] > win or a.get("off"):
                     continue
                 er = sorted(a["errs"])
                 # for the Traffic list (from 2026-11-20): the track's motion against the reported one (m/s),
