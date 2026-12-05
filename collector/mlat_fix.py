@@ -169,9 +169,14 @@ OTHER_RES_M   = 50.0     # … when it really solves the time differences (rms r
 # more than 3 km from the aircraft and 2 were within 1 km.  Such a track is not shown: no fix is counted, its points
 # are taken off the map, and it comes back the moment it moves like an aircraft or is resolved.  Below SLOW_OFF_FT
 # nothing is hidden (helicopters and light aircraft do fly that slowly).
+# From 2026-12-05 the same holds for an unresolved track that has a second candidate: in the first night and morning
+# after the change such tracks were what still crept about near the airport.  On the same 15 hours, of the
+# unresolved points with a second candidate that met the three conditions, 1 257 were more than 3 km from the
+# aircraft and 6 within 1 km (at 100-150 kt 140 against 18, from 150 kt 551 against 772: the limit stays).
 SLOW_OFF_KT   = 100.0    # 0 = off
 SLOW_OFF_FT   = 5000.0   # pressure altitude from which the rule applies
 SLOW_OFF_SEC  = 30.0     # the track must have run this long
+SLOW_OFF_ANY  = True     # False = single tracks only, as on 2026-12-04
 # The motion check in turns (2026-11-23).  A track's own motion is the chord between the first and the last third of
 # its history — a velocity averaged over 12 s and more, centred well in the past — and it was compared with the
 # velocity the aircraft reports NOW (in fact 4 s after the fix: the fix is solved DELAY late).  In a turn the two
@@ -1759,7 +1764,7 @@ class Fixer:
         # unresolved: two candidates, or one that is neither confirmed by its motion nor old enough
         amb = len(a["hyps"]) > 1 or bool(a.get("doubt")) or not (
             a["res"] or (t - hy["t0"] >= SINGLE_OK_SEC and not (SINGLE_ALONE and a.get("other"))))
-        if (SLOW_OFF_KT > 0.0 and amb and len(a["hyps"]) == 1 and alt >= SLOW_OFF_FT
+        if (SLOW_OFF_KT > 0.0 and amb and (SLOW_OFF_ANY or len(a["hyps"]) == 1) and alt >= SLOW_OFF_FT
                 and t - hy["t0"] >= SLOW_OFF_SEC):
             v0 = _hist_velocity(hy)
             if v0 is not None and math.hypot(v0[0], v0[1]) < SLOW_OFF_KT * KT:

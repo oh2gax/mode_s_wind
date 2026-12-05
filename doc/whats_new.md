@@ -3,6 +3,12 @@
 Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY). The full technical history is in CHANGELOG.md.
 
+## v.05122026 — Own MLAT: the slow tracks near the airport are gone
+
+- **Own MLAT map: creeping tracks are left out also when there is a second candidate** (MLAT right) — yesterday's change took slow, unresolved tracks off the map, but only when the track was the single candidate for the aircraft. After the first night it was clear what remained: slow unresolved tracks close to the airport that belonged to aircraft far away, each of them with a second candidate position. They are now left out as well. An unresolved track at 5 000 ft or higher that has moved at under 100 kt for half a minute is not drawn until it moves like an aircraft or is confirmed. In the test on recorded traffic this removed about 1 250 wrong positions for 8 right ones; positions shown as certain do not change. A new track can still appear for its first half minute, before its speed can be measured.
+- **Yesterday's changes, checked after the first night** — the map no longer shows a creeping track as a certain position: 957 such points in the half day before the change, one in the night and morning after it. The share of unresolved positions is where it was.
+- **Study log and guide updated** — the own multilateration study log 1.13 adds the first night and this change; the Statistics guide 1.36 has the sentence on creeping tracks.
+
 ## v.04122026 — Own MLAT: a position that could not be checked is no longer shown as certain; creeping tracks are not shown
 
 - **Own MLAT map: fewer wrong positions for aircraft that send no position** (MLAT right) — with three receivers the arrival times fit two places, and the map shows a position as certain only when one of them is ruled out. For an aircraft that sends neither a position nor its speed there is nothing to check the track's motion against, and until now a track was accepted once it had been the only one for a minute. The data check of the last two weeks tested this on recorded traffic, by hiding the positions of some aircraft from the calculation and comparing afterwards: about one in eight of such positions was more than 3 km wrong. The second place had been there all the time, but too far away or too poorly determined to be used, and the track that was left — often a slow one close to the airport — was not the aircraft. Such a track now stays marked as unresolved; with the change, about one in eighty is more than 3 km off.

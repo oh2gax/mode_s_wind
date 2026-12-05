@@ -7,6 +7,24 @@ notes of the latest versions are in `doc/whats_new.md` (the **What's new** windo
 
 ---
 
+## v.05122026 — 2026-12-05 (Own MLAT: a creeping track is left out also when it has a second candidate; the first night and morning with the corrected engine checked against the recording)
+
+### Own MLAT: creeping tracks with a second candidate (`collector/mlat_fix.py`)
+
+- **The creeping rule also applies to a track with a second candidate** (`SLOW_OFF_ANY = True`; one condition in `_emit()`). Since 4 December an unresolved track at 5 000 ft or higher that has moved at under 100 kt for half a minute is left out — but only a *single* track. The first night and morning showed what was left: in eleven hours the server stored 459 creeping points of 34 aircraft, all unresolved and all of tracks that had a second candidate; 246 of them were at 15 000 ft or higher within 30 km of the airport. On the 15 replayed hours with every report of three aircraft in ten hidden, the unresolved points with a second candidate that met the three conditions were 1 257 times more than 3 km from the aircraft and 6 times within 1 km (at 100–150 kt 140 against 18, from 150 kt 551 against 772 — the 100 kt limit stays). The rule now leaves such a track out as well: no fix is counted (counter `slow`), the aircraft is off the map and the lists until its track moves like an aircraft or is resolved. `SLOW_OFF_ANY = False` gives the behaviour of 4 December.
+- **What it changes, measured before the delivery.** Aircraft that tell us nothing (15 hours): unresolved points 14 145 → 11 858; of those that can be compared, more than 3 km off 3 078 → 1 824 (37 % → 26 %), within 1 km 4 342 → 4 334; the positions shown as certain are the same (12 630 → 12 633, of them 130 → 129 more than 3 km off). Ordinary traffic with nothing hidden (5 hours): the 26 140 certain points are the same, fixes 228 893 → 228 535, unresolved share 27.2 → 27.1 %. Six hours recorded after the deploy of 4 December: creeping unresolved points older than half a minute 167 → 0. The final file gives exactly the tested run's counts on two of those hours.
+- **What stays.** A creeping track is drawn during its first 30 seconds, the time the rule needs to measure its speed (about 200 points in the six hours). A second variant, which kept an aircraft off the map until its new track was 30 seconds old, gained little (212 → 197 points) and cost three right points: not taken.
+- **The first night with the engine of 4 December, checked.** No error in the log. In the stored tracks of the last 24 hours, points at 5 000 ft or higher with an own speed under 100 kt and *shown as certain*: 957 (14 aircraft) before the changes, 1 after them (of 28 011 points); high tracks creeping within 30 km of the airport and shown as certain: 797 → 0. The server's hour records agree with a replay of the same recorded hours through the delivered file (fixes within 3 %, the same error figures), and the old engine on those hours leaves 33.6 % unresolved where the new one leaves 33.9 % — the price is what the tests said.
+- **Not yet seen on live data:** the rule that keeps listed positions out of the error statistics did not occur in the hours replayed (no listed aircraft with an own position near the airport). And the counters `slow` and `cmp_off` are not among those the MLAT page shows, so the page cannot tell whether the rules have fired.
+- **Open:** in single hours the stated error within 10 NM is 60–112 m instead of about 40 m (29 Nov 13, 3 Dec 08, 4 Dec 12–13, 5 Dec 05 UTC). The old engine gives the same on the same recording, so it is not from these changes; the cause is not found.
+
+### Documentation
+
+- README (*Own position fixes*): the creeping rule and its second-candidate case.
+- `doc/MODE_S_Own_Multilateration_Study.pdf` **1.13** (39 pages): the first night checked and the second-candidate case, as a continuation of the tuning round; `doc/Statistics_User_Guide.pdf` **1.36** (26 pages): the sentence on creeping tracks. `doc/guides.md`, `doc/whats_new.md`.
+
+---
+
 ## v.04122026 — 2026-12-04 (Evening: a single unresolved track that creeps is not shown; the afternoon's estimate of the cost corrected — the replay had lacked the radar-reply speeds; the stored own fixes replayed through the corrected engine, with a one-time cleanup; the multilateration study log 1.12. Afternoon: Own MLAT, the tuning round after two weeks of data: a track that was never checked is no longer shown as the position when the time differences have a second solution; the error statistics leave out broadcast positions that do not fit)
 
 ### Evening: creeping tracks are not shown, and a correction to the afternoon's numbers (`collector/mlat_fix.py`)
