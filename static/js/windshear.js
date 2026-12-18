@@ -1953,7 +1953,7 @@ function wsDrawEdr() {
   SG.sort((x, y) => x.e - y.e);
   const halo = wsIsAtc() ? AtcDisplay.pal().bg : light ? '#ffffff' : '#0b1220';
   // (not with Wind HW: that view is the wind alone — the two colour scales would read as one)
-  if (wsFwMode !== 'hw') for (const g of SG) {      // thin lines (4-px halo, 2.5-px colour) as on the phone
+  for (const g of SG) {      // thin lines (4-px halo, 2.5-px colour) as on the phone; with Wind HW on they lie over its band
     L.polyline(g.p, { renderer: wsEdrRenderer, interactive: false, color: halo, weight: 4, opacity: 0.6 }).addTo(wsEdrLayer);
     L.polyline(g.p, { renderer: wsEdrRenderer, interactive: false, color: wsEdrCol(g.e), weight: 2.5, opacity: 0.9 }).addTo(wsEdrLayer);
   }
@@ -1971,7 +1971,6 @@ function wsDrawEdr() {
     + (mx ? `<div>${[withLdg ? `${nLdg} landing${nLdg === 1 ? '' : 's'}` : '', withDep ? `${nDep} departure${nDep === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')} · max <b style="color:${wsEdrCol(mx.e)}">${mx.e.toFixed(2)} ${wsEdrName(mx.e)}</b>`
           + ` at ${mx.h} ft (${_wsEsc(mx.cs || '')} ${_wsEsc(mx.rwy || '')}) · median below 1000 ft ${md(lay.lo)}, 1000–3000 ft ${md(lay.hi)}</div>`
           : `<div>No ${withDep ? (withLdg ? 'flights' : 'departures') : 'landings'} with EDR in the last ${wsEdrMin < 60 ? wsEdrMin + ' min' : 'hour'}</div>`)
-    + (wsFwMode === 'hw' ? '<div class="ws-fw-note">EDR lines hidden while Wind HW is shown</div>' : '')
     + wsFwHtml();
 }
 (function () {
@@ -2028,9 +2027,14 @@ map.getPane('wsFwPane').style.pointerEvents = 'none';
 const wsFwLayer = L.layerGroup().addTo(map);
 const wsFwRenderer = L.canvas({ pane: 'wsFwPane', padding: 0.3 });
 // the colour of a piece, or null when the mode does not draw it
+// 'hw' with the EDR lines on ('hwu', from the evening of 2026-12-18): a wide half-transparent band
+// under those lines, in colours of its own — EDR's green / yellow / orange / red mean something else
+const wsFwKind = () => wsFwMode === 'hw' && wsEdrMin ? 'hwu' : wsFwMode;
 function wsFwCol(hw, mode) {
   const lt = wsMapLight();
-  if (mode === 'tw') return hw < -10 ? (lt ? '#6d28d9' : '#7c3aed') : hw < -5 ? (lt ? '#8b5cf6' : '#a78bfa') : null;
+  const vio = hw < -10 ? (lt ? '#6d28d9' : '#7c3aed') : hw < -5 ? (lt ? '#8b5cf6' : '#a78bfa') : null;
+  if (mode === 'tw') return vio;
+  if (mode === 'hwu') return vio || (hw > 5 ? (lt ? '#0284c7' : '#38bdf8') : (lt ? '#64748b' : '#94a3b8'));
   return hw > 5 ? (lt ? '#15803d' : '#4ade80') : hw < -5 ? (lt ? '#b91c1c' : '#f87171') : (lt ? '#a16207' : '#fbbf24');
 }
 const _fwRad = Math.PI / 180;
@@ -2075,7 +2079,7 @@ function wsDrawFw() {
   const btn = document.getElementById('ws-fw-btn');
   if (btn) { btn.textContent = (wsFwNarrow.matches ? WS_FW_TXT_S : WS_FW_TXT)[wsFwMode]; btn.classList.toggle('active', wsFwMode !== 'off'); }
   if (wsFwMode === 'off' || !WF.data || WF.min !== wsFwMin()) return;
-  const tw = wsFwMode === 'tw', light = wsMapLight();
+  const kind = wsFwKind(), tw = kind === 'tw', under = kind !== 'hw', light = wsMapLight();
   const halo = wsIsAtc() ? AtcDisplay.pal().bg : light ? '#ffffff' : '#0b1220';
   const ink = light ? '#0b1220' : '#f1f5f9';
   for (const rw of (WF.data.rwys || [])) {
@@ -2089,11 +2093,13 @@ function wsDrawFw() {
     }).addTo(wsFwLayer);
     let worst = null;
     for (const b of rw.bands) {
-      const col = wsFwCol(b.hw, wsFwMode);
+      const col = wsFwCol(b.hw, kind);
       if (!col) continue;
       const p = [at(b.d[0]), at(b.d[1])];
-      if (!tw) L.polyline(p, { renderer: wsFwRenderer, interactive: false, color: halo, weight: 8, opacity: 0.6, lineCap: 'butt' }).addTo(wsFwLayer);
-      L.polyline(p, { renderer: wsFwRenderer, interactive: false, color: col, weight: tw ? 9 : 5.5, opacity: tw ? 0.8 : 0.95, lineCap: 'butt' }).addTo(wsFwLayer);
+      if (!under) L.polyline(p, { renderer: wsFwRenderer, interactive: false, color: halo, weight: 8, opacity: 0.6, lineCap: 'butt' }).addTo(wsFwLayer);
+      // under the EDR lines: wide enough to show on both sides of them (TW 9 px; the whole final 11 px, lighter)
+      L.polyline(p, { renderer: wsFwRenderer, interactive: false, color: col, lineCap: 'butt',
+        weight: tw ? 9 : under ? 11 : 5.5, opacity: tw ? 0.8 : under ? 0.6 : 0.95 }).addTo(wsFwLayer);
       if (!tw && (b.ft === 1000 || b.ft === 2000 || b.ft === 3000)) lbl(b, col);
       if (tw && (!worst || b.hw < worst.hw)) worst = b;
     }
@@ -2104,18 +2110,21 @@ function wsDrawFw() {
 function wsFwHtml() {
   if (wsFwMode === 'off') return '';
   const mins = wsFwMin(), per = mins < 60 ? mins + ' min' : '1 h';
-  const sw = (v, n) => `<span class="ws-edr-ki"><span class="ws-edr-key ws-fw-key" style="background:${wsFwCol(v, wsFwMode)}"></span>${n}</span>`;
-  const key = wsFwMode === 'tw' ? [sw(-7, 'tailwind 5\u201310 kt'), sw(-12, 'over 10 kt')].join(' ')
-                                : [sw(8, 'headwind > 5 kt'), sw(0, '\u00b15 kt'), sw(-8, 'tailwind > 5 kt')].join(' ');
+  const kind = wsFwKind(), vcol = kind === 'hwu' ? 'hwu' : 'hw';     // the values' colour follows the band's
+  const sw = (v, n) => `<span class="ws-edr-ki"><span class="ws-edr-key ws-fw-key" style="background:${wsFwCol(v, kind)}"></span>${n}</span>`;
+  const twKey = [sw(-7, 'tailwind 5\u201310 kt'), sw(-12, 'over 10 kt')];
+  const key = (kind === 'tw' ? twKey
+             : kind === 'hwu' ? [sw(8, 'headwind > 5 kt'), sw(0, '\u00b15 kt'), ...twKey]
+             : [sw(8, 'headwind > 5 kt'), sw(0, '\u00b15 kt'), sw(-8, 'tailwind > 5 kt')]).join(' ');
   let h = `<div class="ws-fw-head"><b>${wsFwMode === 'tw' ? 'Tailwind' : 'Headwind'} on final, last ${per}</b> ${key}</div>`;
   const R = WF.data && WF.min === mins ? (WF.data.rwys || []) : null;
   if (!R) return h + '<div>Loading\u2026</div>';
   if (!R.length) return h + `<div>No landings with wind in the last ${per}</div>`;
   for (const rw of R.slice(0, 3)) {
     const at = rw.bands.filter(b => b.ft === 1000 || b.ft === 2000 || b.ft === 3000)
-      .map((b, i) => `<b style="color:${wsFwCol(b.hw, 'hw')}">${_fwKt(b.hw)}</b>${i ? '' : ' kt'} at ${b.ft} ft`).join(', ');
+      .map((b, i) => `<b style="color:${wsFwCol(b.hw, vcol)}">${_fwKt(b.hw)}</b>${i ? '' : ' kt'} at ${b.ft} ft`).join(', ');
     const m = rw.min && rw.min.hw < 0
-      ? ` \u00b7 strongest tailwind <b style="color:${wsFwCol(rw.min.hw, 'hw')}">${Math.abs(Math.round(rw.min.hw))} kt</b> at ${rw.min.ft} ft (${_wsEsc(rw.min.cs || '')} ${_hms(rw.min.ts).slice(0, 5)})`
+      ? ` \u00b7 strongest tailwind <b style="color:${wsFwCol(rw.min.hw, vcol)}">${Math.abs(Math.round(rw.min.hw))} kt</b> at ${rw.min.ft} ft (${_wsEsc(rw.min.cs || '')} ${_hms(rw.min.ts).slice(0, 5)})`
       : ' \u00b7 no tailwind';
     h += `<div>${_wsEsc(rw.rwy)} \u00b7 ${rw.n} landing${rw.n === 1 ? '' : 's'}, median: ${at || '\u2014'}${m}</div>`;
   }
