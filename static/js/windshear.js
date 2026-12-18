@@ -598,6 +598,7 @@ function updateMapMarkers(aircraft) {
         icon: makeAcIcon(ac.landed ? 'NONE' : ac.meteo_source, ac),
         zIndexOffset: ac.in_corridor ? 100 : 50,
       }).bindTooltip(tip, { direction: 'top', offset: [0, -12] }).addTo(map);
+      marker.on('click', () => wsSelectFromMap(ac.icao));   // as a click on its strip (2026-12-18)
 
       const label = L.marker([ac.lat, ac.lon], {
         icon: wsAcLabelIcon(ac),
@@ -1930,8 +1931,9 @@ async function wsLoadEdrTracks(force) {
 function wsDrawEdr() {
   wsEdrLayer.clearLayers();
   wsEdrPhShow();
+  wsDrawFw();                              // the head / tailwind band of the finals (from 2026-12-18)
   const box = document.getElementById('ws-edr-sum');
-  if (box) box.hidden = !wsEdrMin;
+  if (box) box.hidden = !wsEdrMin && wsFwMode === 'off';
   // its width: 250 px in CSS (from 2026-11-01 — narrower than the minimized Approach History,
   // so it hides fully under that panel and keeps clear of the approaches; it wraps), and it
   // sits just above the ATC legend, which now takes two lines
@@ -1939,7 +1941,7 @@ function wsDrawEdr() {
   // (bottom 24 px from 2026-11-01, was 10: 2 px above the Approach History's bottom edge, which
   // moved from 8 to 22 px — the box and the legend stay hidden under it; style.css)
   if (box) box.style.bottom = lg && !lg.hidden && lg.offsetHeight ? (24 + lg.offsetHeight + 6) + 'px' : '';
-  if (!wsEdrMin) return;
+  if (!wsEdrMin) { if (box) box.innerHTML = wsFwHtml(); return; }
   const now = Date.now() / 1000, light = wsMapLight();
   // the landings, and with Departures / All 30NM the departures too (from 2026-11-01)
   // (the All / App / Dep button after EDR, from 2026-11-02, chooses among them)
@@ -1950,7 +1952,8 @@ function wsDrawEdr() {
   const SG = []; for (const t of ET) for (const g of t.seg) if (g.p && g.p.length > 1) SG.push(g);
   SG.sort((x, y) => x.e - y.e);
   const halo = wsIsAtc() ? AtcDisplay.pal().bg : light ? '#ffffff' : '#0b1220';
-  for (const g of SG) {      // thin lines (4-px halo, 2.5-px colour) as on the phone
+  // (not with Wind HW: that view is the wind alone — the two colour scales would read as one)
+  if (wsFwMode !== 'hw') for (const g of SG) {      // thin lines (4-px halo, 2.5-px colour) as on the phone
     L.polyline(g.p, { renderer: wsEdrRenderer, interactive: false, color: halo, weight: 4, opacity: 0.6 }).addTo(wsEdrLayer);
     L.polyline(g.p, { renderer: wsEdrRenderer, interactive: false, color: wsEdrCol(g.e), weight: 2.5, opacity: 0.9 }).addTo(wsEdrLayer);
   }
@@ -1967,7 +1970,9 @@ function wsDrawEdr() {
   box.innerHTML = `<div><b>Turbulence (EDR), last ${wsEdrMin < 60 ? wsEdrMin + ' min' : '1 h'}</b> ${key} <span class="ws-research-tag">research</span></div>`
     + (mx ? `<div>${[withLdg ? `${nLdg} landing${nLdg === 1 ? '' : 's'}` : '', withDep ? `${nDep} departure${nDep === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')} · max <b style="color:${wsEdrCol(mx.e)}">${mx.e.toFixed(2)} ${wsEdrName(mx.e)}</b>`
           + ` at ${mx.h} ft (${_wsEsc(mx.cs || '')} ${_wsEsc(mx.rwy || '')}) · median below 1000 ft ${md(lay.lo)}, 1000–3000 ft ${md(lay.hi)}</div>`
-          : `<div>No ${withDep ? (withLdg ? 'flights' : 'departures') : 'landings'} with EDR in the last ${wsEdrMin < 60 ? wsEdrMin + ' min' : 'hour'}</div>`);
+          : `<div>No ${withDep ? (withLdg ? 'flights' : 'departures') : 'landings'} with EDR in the last ${wsEdrMin < 60 ? wsEdrMin + ' min' : 'hour'}</div>`)
+    + (wsFwMode === 'hw' ? '<div class="ws-fw-note">EDR lines hidden while Wind HW is shown</div>' : '')
+    + wsFwHtml();
 }
 (function () {
   const btn = document.getElementById('ws-edr-btn');
@@ -1983,6 +1988,7 @@ function wsDrawEdr() {
     show();
     wsDrawEdr();
     wsLoadEdrTracks(true);
+    wsLoadFw(true);                        // the wind band follows the EDR period (2026-12-18)
   });
   wsLoadEdrTracks(true);
   setInterval(() => { if (wsEdrMin && !document.hidden) wsLoadEdrTracks(); }, 60_000);
@@ -1992,6 +1998,142 @@ function wsDrawEdr() {
     try { localStorage.setItem('ms_ws_edrph', wsEdrPh); } catch (_) {}
     wsDrawEdr();
   });
+})();
+
+// ── Head / tailwind on the finals (from 18 Dec 2026) ─────────────────────────
+// The Wind button after EDR's All / App / Dep steps Off → HW → TW (ms_ws_finwind,
+// default off).  From the landings of the period (the EDR button's 30 min / 1 h when
+// EDR is on, else 30 min; /api/windshear/final-wind) every runway in use gets ONE band
+// along its final: the 200-ft pieces of the 3° path from 200 to 3 000 ft, each coloured
+// by the MEDIAN headwind along the runway of the landings in that band.
+//   HW  the whole final in the colours of the ILS approach view's HW barbs: green
+//       headwind over 5 kt, amber within ±5 kt, red tailwind over 5 kt; the EDR lines
+//       are not drawn meanwhile (wind alone).
+//   TW  only the pieces with more than 5 kt of tailwind, violet (deeper over 10 kt; the
+//       tailwind colour of the BL view — red and amber already mean turbulence), wide and
+//       under the EDR lines: turbulence and tailwind together.
+// The values at 1 000 / 2 000 / 3 000 ft stand beside the band (TW: at the strongest
+// piece); the box at the lower left names them and the strongest tailwind any single
+// landing had.  The band lies on the drawn final: bearing and start from the overlay's
+// own line (efhk_ils.geojson), else from the runway heading.
+const WS_FW_MODES = ['off', 'hw', 'tw'];
+const WS_FW_TXT = { off: 'Wind', hw: 'Wind HW', tw: 'Wind TW' };
+const WS_FW_TXT_S = { off: 'Wind', hw: 'HW', tw: 'TW' };     // on a window up to 1400 px wide (the bar must clear the zoom buttons)
+const wsFwNarrow = window.matchMedia ? window.matchMedia('(max-width: 1400px)') : { matches: false };
+let wsFwMode = (() => { try { const v = localStorage.getItem('ms_ws_finwind'); return WS_FW_MODES.includes(v) ? v : 'off'; } catch (_) { return 'off'; } })();
+const WF = { data: null, at: 0, min: 0, geo: null, geoTried: false };
+const wsFwMin = () => wsEdrMin || 30;
+map.createPane('wsFwPane').style.zIndex = 415;             // over the finals, under the EDR lines (420)
+map.getPane('wsFwPane').style.pointerEvents = 'none';
+const wsFwLayer = L.layerGroup().addTo(map);
+const wsFwRenderer = L.canvas({ pane: 'wsFwPane', padding: 0.3 });
+// the colour of a piece, or null when the mode does not draw it
+function wsFwCol(hw, mode) {
+  const lt = wsMapLight();
+  if (mode === 'tw') return hw < -10 ? (lt ? '#6d28d9' : '#7c3aed') : hw < -5 ? (lt ? '#8b5cf6' : '#a78bfa') : null;
+  return hw > 5 ? (lt ? '#15803d' : '#4ade80') : hw < -5 ? (lt ? '#b91c1c' : '#f87171') : (lt ? '#a16207' : '#fbbf24');
+}
+const _fwRad = Math.PI / 180;
+const _fwBrg = (a, b) => (Math.atan2(Math.sin((b[1] - a[1]) * _fwRad) * Math.cos(b[0] * _fwRad),
+  Math.cos(a[0] * _fwRad) * Math.sin(b[0] * _fwRad) - Math.sin(a[0] * _fwRad) * Math.cos(b[0] * _fwRad) * Math.cos((b[1] - a[1]) * _fwRad)) / _fwRad + 360) % 360;
+const _fwNm = (a, b) => Math.hypot((a[0] - b[0]) * 60, (a[1] - b[1]) * 60 * Math.cos(a[0] * _fwRad));
+const _fwDest = (o, brg, d) => [o[0] + d * Math.cos(brg * _fwRad) / 60, o[1] + d * Math.sin(brg * _fwRad) / (60 * Math.cos(o[0] * _fwRad))];
+// the drawn final of a runway: {o: start [lat, lon], brg: outbound bearing, d0: NM of o from the threshold}
+function wsFwLine(rw) {
+  const out = (rw.hdg + 180) % 360;
+  let best = null;
+  for (const f of (WF.geo || [])) {
+    const c = f.geometry && f.geometry.type === 'LineString' ? f.geometry.coordinates : null;
+    if (!c || c.length < 2) continue;
+    const A = [c[0][1], c[0][0]], B = [c[c.length - 1][1], c[c.length - 1][0]];
+    for (const [n, x] of [[A, B], [B, A]]) {
+      const d0 = _fwNm(rw.thr, n), brg = _fwBrg(n, x);
+      const off = Math.abs(((brg - out + 540) % 360) - 180);
+      // (15°: the configured heading of a runway can differ from its drawn line — runway 33's does by 10°)
+      if (d0 <= 0.7 && off <= 15 && (!best || d0 < best.d0)) best = { o: n, brg, d0 };
+    }
+  }
+  return best || { o: rw.thr, brg: out, d0: 0 };
+}
+async function wsLoadFw(force) {
+  if (wsFwMode === 'off') return;
+  if (!WF.geoTried) {            // the overlay's lines, once (the band then lies exactly on the drawn final)
+    WF.geoTried = true;
+    try { WF.geo = (await (await fetch('/overlays/efhk_ils.geojson')).json()).features || null; } catch (_) { WF.geo = null; }
+  }
+  const mins = wsFwMin();
+  if (!force && Date.now() - WF.at < 60000 && WF.min === mins) return;
+  WF.at = Date.now(); WF.min = mins;
+  try {
+    WF.data = await (await fetch(`/api/windshear/final-wind?minutes=${mins}`, { cache: 'no-store' })).json();
+  } catch (_) { /* keep the last one */ }
+  wsDrawEdr();
+}
+const _fwKt = v => `${v > 0 ? '+' : v < 0 ? '\u2212' : ''}${Math.abs(Math.round(v))}`;
+function wsDrawFw() {
+  wsFwLayer.clearLayers();
+  const btn = document.getElementById('ws-fw-btn');
+  if (btn) { btn.textContent = (wsFwNarrow.matches ? WS_FW_TXT_S : WS_FW_TXT)[wsFwMode]; btn.classList.toggle('active', wsFwMode !== 'off'); }
+  if (wsFwMode === 'off' || !WF.data || WF.min !== wsFwMin()) return;
+  const tw = wsFwMode === 'tw', light = wsMapLight();
+  const halo = wsIsAtc() ? AtcDisplay.pal().bg : light ? '#ffffff' : '#0b1220';
+  const ink = light ? '#0b1220' : '#f1f5f9';
+  for (const rw of (WF.data.rwys || [])) {
+    const ln = wsFwLine(rw), at = d => _fwDest(ln.o, ln.brg, d - ln.d0);
+    // the labels stand on the outer side of a pair of parallel finals
+    const side = (rw.hdg + (/L$/.test(rw.rwy) ? -90 : 90) + 360) % 360;
+    const lbl = (b, col) => L.marker(_fwDest(at((b.d[0] + b.d[1]) / 2), side, 0.45), {
+      pane: 'wsFwPane', interactive: false, keyboard: false,
+      icon: L.divIcon({ className: 'ws-fw-lbl', iconSize: [34, 14], iconAnchor: [17, 7],
+        html: `<span style="color:${ink};border-color:${col}">${_fwKt(b.hw)}</span>` }),
+    }).addTo(wsFwLayer);
+    let worst = null;
+    for (const b of rw.bands) {
+      const col = wsFwCol(b.hw, wsFwMode);
+      if (!col) continue;
+      const p = [at(b.d[0]), at(b.d[1])];
+      if (!tw) L.polyline(p, { renderer: wsFwRenderer, interactive: false, color: halo, weight: 8, opacity: 0.6, lineCap: 'butt' }).addTo(wsFwLayer);
+      L.polyline(p, { renderer: wsFwRenderer, interactive: false, color: col, weight: tw ? 9 : 5.5, opacity: tw ? 0.8 : 0.95, lineCap: 'butt' }).addTo(wsFwLayer);
+      if (!tw && (b.ft === 1000 || b.ft === 2000 || b.ft === 3000)) lbl(b, col);
+      if (tw && (!worst || b.hw < worst.hw)) worst = b;
+    }
+    if (tw && worst) lbl(worst, wsFwCol(worst.hw, 'tw'));
+  }
+}
+// the wind part of the summary box at the lower left (after the EDR part when both are on)
+function wsFwHtml() {
+  if (wsFwMode === 'off') return '';
+  const mins = wsFwMin(), per = mins < 60 ? mins + ' min' : '1 h';
+  const sw = (v, n) => `<span class="ws-edr-ki"><span class="ws-edr-key ws-fw-key" style="background:${wsFwCol(v, wsFwMode)}"></span>${n}</span>`;
+  const key = wsFwMode === 'tw' ? [sw(-7, 'tailwind 5\u201310 kt'), sw(-12, 'over 10 kt')].join(' ')
+                                : [sw(8, 'headwind > 5 kt'), sw(0, '\u00b15 kt'), sw(-8, 'tailwind > 5 kt')].join(' ');
+  let h = `<div class="ws-fw-head"><b>${wsFwMode === 'tw' ? 'Tailwind' : 'Headwind'} on final, last ${per}</b> ${key}</div>`;
+  const R = WF.data && WF.min === mins ? (WF.data.rwys || []) : null;
+  if (!R) return h + '<div>Loading\u2026</div>';
+  if (!R.length) return h + `<div>No landings with wind in the last ${per}</div>`;
+  for (const rw of R.slice(0, 3)) {
+    const at = rw.bands.filter(b => b.ft === 1000 || b.ft === 2000 || b.ft === 3000)
+      .map((b, i) => `<b style="color:${wsFwCol(b.hw, 'hw')}">${_fwKt(b.hw)}</b>${i ? '' : ' kt'} at ${b.ft} ft`).join(', ');
+    const m = rw.min && rw.min.hw < 0
+      ? ` \u00b7 strongest tailwind <b style="color:${wsFwCol(rw.min.hw, 'hw')}">${Math.abs(Math.round(rw.min.hw))} kt</b> at ${rw.min.ft} ft (${_wsEsc(rw.min.cs || '')} ${_hms(rw.min.ts).slice(0, 5)})`
+      : ' \u00b7 no tailwind';
+    h += `<div>${_wsEsc(rw.rwy)} \u00b7 ${rw.n} landing${rw.n === 1 ? '' : 's'}, median: ${at || '\u2014'}${m}</div>`;
+  }
+  return h;
+}
+(function () {
+  const btn = document.getElementById('ws-fw-btn');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    wsFwMode = WS_FW_MODES[(WS_FW_MODES.indexOf(wsFwMode) + 1) % WS_FW_MODES.length];
+    try { localStorage.setItem('ms_ws_finwind', wsFwMode); } catch (_) {}
+    wsDrawEdr();
+    wsLoadFw(true);
+  });
+  if (wsFwNarrow.addEventListener) wsFwNarrow.addEventListener('change', () => wsDrawFw());
+  wsDrawFw();                              // the button's text and state at once
+  wsLoadFw(true);
+  setInterval(() => { if (wsFwMode !== 'off' && !document.hidden) wsLoadFw(); }, 60_000);
 })();
 
 // ── Wind Rose toggle ──────────────────────────────────────────────────────────
@@ -2127,21 +2269,40 @@ function _logAge(tsS) {
   };
 }
 
+// The log's time range (from 18 Dec 2026): the button in the header steps 3 h → 6 h →
+// 12 h → 24 h (ms_ws_log_h, default 12 h — before always the 24 h the server keeps, so a
+// go-around of yesterday evening stood in today's list)
+const WS_LOG_HOURS = [3, 6, 12, 24];
+let wsLogH = (() => { try { const v = parseInt(localStorage.getItem('ms_ws_log_h') ?? '12', 10); return WS_LOG_HOURS.includes(v) ? v : 12; } catch (_) { return 12; } })();
+(function () {
+  const b = document.getElementById('ws-log-range');
+  if (!b) return;
+  const show = () => { b.textContent = wsLogH + ' h'; };
+  show();
+  b.addEventListener('click', () => {
+    wsLogH = WS_LOG_HOURS[(WS_LOG_HOURS.indexOf(wsLogH) + 1) % WS_LOG_HOURS.length];
+    try { localStorage.setItem('ms_ws_log_h', String(wsLogH)); } catch (_) {}
+    show();
+    renderWsLog();
+  });
+})();
+
 function renderWsLog() {
   const el = document.getElementById('ws-ws-log-entries');
   if (!el) return;
 
   // Windshear alerts from the server log (last 24 h) + go-arounds (last 24 h, from 25 Oct 2026
   // also those before the page was opened or the server restarted)
-  const ws = wsServerLog.filter(e => e.ts > wsLogClearedAt)
+  // (from 2026-12-18 both within the chosen range, wsLogH hours)
+  const gaCut = Math.max(wsLogClearedAt, Date.now() / 1000 - wsLogH * 3600);
+  const ws = wsServerLog.filter(e => e.ts > gaCut)
     .map(e => ({ ...mapWsEvent(e), _type: 'ws', _ts: e.ts * 1000, _time: _hms(e.ts) }));
-  const gaCut = Math.max(wsLogClearedAt, Date.now() / 1000 - 86400);
   const all = ws.concat(wsLog.filter(e => e._ts / 1000 > gaCut))
     .sort((a, b) => b._ts - a._ts).slice(0, WS_LOG_MAX);
 
   if (ws.length) loadBlAt(null).then(ch => { if (ch) renderWsLog(); });   // the boundary layer of the alerts' hours
   if (all.length === 0) {
-    el.innerHTML = `<div class="ws-ws-log-empty">No windshear alerts in the last 24 h<br>`
+    el.innerHTML = `<div class="ws-ws-log-empty">No windshear alerts in the last ${wsLogH} h<br>`
       + `<span class="ws-ws-log-note">The detection runs on the server for every landing and departure.</span></div>`;
     return;
   }
@@ -3678,10 +3839,20 @@ document.getElementById('ws-barb-auto-btn').addEventListener('click', () => {
 // ── Strip click — select aircraft for barb display ────────────────────────────────────────────
 // Event delegation on the scroll container so clicks work after each re-render.
 document.getElementById('ws-strips').addEventListener('click', e => {
-  if (!barbLayerActive) return;
   const strip = e.target.closest('[data-icao]');
   if (!strip) return;
-  const icao = strip.dataset.icao;
+  wsSelectAircraft(strip.dataset.icao);
+});
+// A click on an aircraft's square on the map does the same as a click on its strip (from
+// 18 Dec 2026): only for the aircraft that have a strip — those on an approach.
+function wsSelectFromMap(icao) {
+  if (!lastAircraft.some(a => a.icao === icao && a.in_corridor)) return;
+  wsSelectAircraft(icao);
+  const st = document.querySelector(`#ws-strips [data-icao="${icao}"]`);
+  if (st && st.scrollIntoView) st.scrollIntoView({ block: 'nearest' });
+}
+function wsSelectAircraft(icao) {
+  if (!barbLayerActive || !icao) return;
 
   // Manual selection cancels auto mode so the chosen aircraft stays pinned
   if (barbAutoActive) {
@@ -3696,7 +3867,7 @@ document.getElementById('ws-strips').addEventListener('click', e => {
   drawIlsProfile(lastAircraft.filter(ac => ac.in_corridor), lastShearEvents);
   renderStrips(lastAircraft, lastShearEvents);
   wsSelExtSync();                       // (the extended label of the clicked aircraft: off from 2026-12-18, WS_SEL_EXT)
-});
+}
 
 
 // ── Barb settings remembered per browser (from 27 Oct 2026) ──────────────────

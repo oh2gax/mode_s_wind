@@ -2865,6 +2865,76 @@ def create_app(
         out.sort(key=lambda x: -x["ts"])
         return _gzip_json(out)
 
+    @app.route("/api/windshear/final-wind")
+    def windshear_final_wind_api():
+        """Head / tailwind on the finals from the landings of the last ?minutes=
+        (5–180, default 30; from 2026-12-18, the Wind button of the Windshear
+        map): for every runway with a landing, the headwind along the runway in
+        each 200-ft band of the approach records (bands_json: wind per band, ft
+        MSL; headwind = speed × cos(direction − runway heading), negative =
+        tailwind) as the MEDIAN of the landings, with the piece of the 3° path
+        the band covers.
+
+        {"minutes", "t", "rwys": [{rwy, hdg, thr: [lat, lon], elev, n,
+          bands: [{ft, hw, n, d: [d0, d1]}],        # d: NM from the threshold
+          min: {hw, ft, cs, ts} | null}]}           # the strongest tailwind of one landing
+        Runways with the most landings first.  Nothing is stored for it."""
+        import json as _json
+        import math as _math
+        import statistics as _stat
+        from collector import windshear as _wsm
+        mins = max(5, min(request.args.get("minutes", 30, type=int), 180))
+        now = time.time()
+        rws = {r["name"]: r for r in (getattr(ws_tracker, "runways", None) or _wsm.EFHK_RUNWAYS)}
+        elev0 = getattr(ws_tracker, "thr_elevation_ft", None)
+        per: dict = {}
+        try:
+            rows = get_db().execute(
+                "SELECT ts, callsign, icao, runway, rwy_heading, bands_json FROM approach_history "
+                "WHERE ts > ? ORDER BY ts", (now - mins * 60,)).fetchall()
+        except Exception:                              # noqa: BLE001  (older database)
+            rows = []
+        for r in rows:
+            rw = rws.get(r["runway"])
+            hdg = r["rwy_heading"] if r["rwy_heading"] is not None else (rw or {}).get("heading")
+            if rw is None or hdg is None:
+                continue
+            try:
+                bands = _json.loads(r["bands_json"]) or {}
+            except (TypeError, ValueError):
+                continue
+            got = False
+            p = per.setdefault(r["runway"], {"n": 0, "b": {}, "min": None})
+            for k, v in bands.items():
+                try:
+                    ft = int(k)
+                    hw = float(v["spd"]) * _math.cos(_math.radians(float(v["dir"]) - hdg))
+                except (TypeError, ValueError, KeyError):
+                    continue
+                got = True
+                p["b"].setdefault(ft, []).append(hw)
+                if hw < 0 and (p["min"] is None or hw < p["min"]["hw"]):
+                    p["min"] = {"hw": round(hw, 1), "ft": ft, "cs": r["callsign"] or r["icao"], "ts": r["ts"]}
+            if got:
+                p["n"] += 1
+        out = []
+        for name, p in per.items():
+            if not p["n"]:
+                continue
+            rw = rws[name]
+            elev = rw.get("thr_elevation_ft", elev0 if elev0 is not None else 0.0)
+            bl = []
+            for ft in sorted(p["b"]):
+                d1 = (ft + 100 - elev) / _wsm.GS_FT_PER_NM
+                if d1 <= 0:
+                    continue
+                bl.append({"ft": ft, "hw": round(_stat.median(p["b"][ft]), 1), "n": len(p["b"][ft]),
+                           "d": [round(max(0.0, (ft - 100 - elev) / _wsm.GS_FT_PER_NM), 3), round(d1, 3)]})
+            out.append({"rwy": name, "hdg": rw["heading"], "thr": [rw["thr_lat"], rw["thr_lon"]], "elev": elev,
+                        "n": p["n"], "bands": bl, "min": p["min"]})
+        out.sort(key=lambda x: -x["n"])
+        return _gzip_json({"minutes": mins, "t": now, "rwys": out})
+
     @app.route("/api/windshear/spacetime")
     def windshear_spacetime_api():
         """Space–time diagram of the Windshear page (ST view, from 2026-10-27):

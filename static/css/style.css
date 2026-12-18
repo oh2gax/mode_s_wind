@@ -997,6 +997,17 @@ main { position: fixed; top: var(--navbar-h); left: 0; right: 0;
                           margin: 0 3px 2px 6px; vertical-align: middle; }
 .ws-edr-sum .ws-research-tag { margin-left: 6px; }
 .ws-edr-sum .ws-edr-ki { white-space: nowrap; }
+/* the head / tailwind band of the finals (from 2026-12-18): its part of the summary box and the values beside the band */
+.ws-edr-sum .ws-fw-head { margin-top: 3px; }
+.ws-edr-sum .ws-fw-key { height: 5px; }
+.ws-edr-sum .ws-fw-note { color: var(--text-3); }
+.ws-fw-lbl { background: none; border: 0; }
+.ws-fw-lbl span { display: inline-block; min-width: 22px; padding: 0 3px; border-bottom: 2px solid; text-align: center;
+  font: 600 10px/13px Consolas, 'Cascadia Mono', 'Roboto Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
+  text-shadow: 0 0 2px #000, 0 0 3px #000; white-space: nowrap; }
+[data-theme="light"] .ws-fw-lbl span, .ws-map-light .ws-fw-lbl span { text-shadow: 0 0 2px #fff, 0 0 3px #fff; }
+.ws-log-range-btn { min-width: 38px; margin-right: 4px; }
+.ws-log-range-btn + .ws-log-clear-btn { margin-left: 0; }   /* the pair sits at the right together */
 
 /* ILS corridor filter toggle — same shape as theme buttons but amber when active */
 .ws-ils-filter-btn {
@@ -1022,6 +1033,7 @@ main { position: fixed; top: var(--navbar-h); left: 0; right: 0;
 #ws-hist-btn   { min-width: 53px; }
 #ws-edr-btn    { min-width: 78px; }
 #ws-edrph-btn  { min-width: 39px; }
+#ws-fw-btn     { min-width: 64px; }   /* Wind / Wind HW / Wind TW (from 2026-12-18) */
 #ws-style-btn  { min-width: 46px; }
 #ws-lbls-btn   { min-width: 58px; }
 #ws-rings-btn  { min-width: 62px; }
@@ -1031,6 +1043,8 @@ main { position: fixed; top: var(--navbar-h); left: 0; right: 0;
   .ws-map-count { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 1400px) {
+  .ws-map-controls { gap: 4px; }     /* with the Wind button (2026-12-18): tighter, and the button says HW / TW */
+  #ws-fw-btn { min-width: 40px; }
   .ws-map-count { display: none; }   /* the bar then still clears the zoom buttons (1280 px); the strips' summary has the counts */
 }
 

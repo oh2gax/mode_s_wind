@@ -7,7 +7,26 @@ notes of the latest versions are in `doc/whats_new.md` (the **What's new** windo
 
 ---
 
-## v.18122026 — 2026-12-18 (Windshear page: a click on a flight strip no longer puts the extended label on the map; the go-around line's hover shows the registration)
+## v.18122026 — 2026-12-18 (Windshear page, evening: head / tailwind on the finals — the Wind button beside EDR; the alert log's range 3 / 6 / 12 / 24 h, 12 h by default; a click on an aircraft's square selects it. Earlier: a click on a flight strip no longer puts the extended label on the map; the go-around line's hover shows the registration)
+
+### Windshear map: head / tailwind on the finals (`static/js/windshear.js`, `web/app.py`, `web/templates/windshear.html`, `static/css/style.css`)
+
+- **A Wind button after EDR's All / App / Dep: Off → Wind HW → Wind TW** (`ms_ws_finwind`, off by default). From the landings of the period — the EDR button's 30 min or 1 h, 30 min with EDR off — every runway with a landing gets one band along its final, in 200-ft pieces from 200 to 3 000 ft, each coloured by the **median headwind along the runway** of the landings in that band. **HW**: the whole final in the colours of the HW barbs of the ILS profile — green headwind over 5 kt, amber within ±5 kt, red tailwind over 5 kt; the EDR lines are hidden meanwhile. **TW**: only the pieces with more than 5 kt of tailwind, in violet (deeper over 10 kt), wide and under the EDR lines — turbulence and tailwind together. The medians stand beside the band at 1 000 / 2 000 / 3 000 ft (TW: at the strongest piece).
+- **The box at the lower left** gets a part *Headwind on final* (TW: *Tailwind on final*): per runway the number of landings, the medians at 1 000 / 2 000 / 3 000 ft and the strongest tailwind any single landing had, with height, callsign and time. It shows also with EDR off.
+- **Why a band per runway and not a line per flight:** the EDR lines cover only the straight 2-km pieces where a value could be worked out, two to five pieces a landing; the wind is stored for every landing in every 200-ft band. So the wind is drawn along the final itself, on the 3° path, and the landings of the period are combined by their median. Nothing new is stored: `/api/windshear/final-wind?minutes=` reads the approach records (`bands_json`, `rwy_heading`).
+- **On the drawn final.** The band takes its bearing and start from the overlay's own approach line (`efhk_ils.geojson`), so it lies on the line whatever heading the configuration gives a runway (whole degrees; runway 33's is ten degrees off its drawn line).
+- **The bar at 1280 px:** with the new button the bar reached under the zoom buttons. Up to 1400 px the button reads *HW* / *TW* and the gaps are 4 px; the bar then clears the zoom buttons by 17 px at 1280.
+- **Tested in a browser on a test server** with the 15 landings on 22L of 4 December 2026 08–09 UTC moved into the last hour (headwind +3 kt below 1 600 ft, tailwind 8 kt at 2 200 ft and 13 kt at 3 000 ft): HW 14 pieces and the labels +3, −4, −13, no EDR lines; TW the five pieces above 2 100 ft under the 130 EDR lines; the button's cycle, EDR off (the wind then on 30 min), dark and light theme; no page errors.
+
+### Windshear Alert log: a time range (`static/js/windshear.js`, `web/templates/windshear.html`, `static/css/style.css`)
+
+- **A button in the log's header steps 3 h → 6 h → 12 h → 24 h** (`ms_ws_log_h`), **12 h by default**. The log always reached 24 hours back, so the morning's list still held yesterday evening's go-arounds and alerts. Entries older than the range are left out; the server keeps 24 h as before, and the dates and the fading of older entries are unchanged. Tested with go-arounds 15 min, 5 h and 14 h old: 3 h shows one, 6 h and 12 h two, 24 h three.
+
+### Windshear map: a click on an aircraft's square selects it (`static/js/windshear.js`)
+
+- **A click on the square of an aircraft on an approach does what a click on its strip does**: the profile shows its wind data, a second click deselects, *Auto* is switched off, and the strip is scrolled into view. Other traffic (no strip) is not selectable. The strip's click and the map's click share one function (`wsSelectAircraft`). Tested: select, deselect, change from one aircraft to another; no extended label appears.
+
+### Earlier today
 
 ### Windshear page (`static/js/windshear.js`, `web/app.py`)
 
@@ -17,7 +36,8 @@ notes of the latest versions are in `doc/whats_new.md` (the **What's new** windo
 
 ### Documentation
 
-- README: the Windshear map's selection and the alert log's hover. The Windshear guide's sentence on the selected aircraft's label will be corrected with the guide's next version.
+- README: the Windshear map's selection, the alert log's hover and range, the Wind button, the new API row.
+- `doc/Windshear_User_Guide.pdf` **2.51** (35 pages): the head / tailwind band (a new part after the EDR lines on the map, and a row in the quick reference), the alert log's range and the registration in a go-around's hover, selecting from the map, and the sentence on the selected aircraft's label corrected. The guide was rebuilt from its source and the figures of 2.50, which also makes the file half the size (4.6 MB, before 9.1 MB): the figures no longer carry the hidden rest of the pages they were cut from. `doc/guides.md`.
 
 ---
 
