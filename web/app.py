@@ -2622,10 +2622,11 @@ def create_app(
         one UTC ?date=YYYY-MM-DD, with their windshear report (band comparison of
         the climb-out, departure_profiles.shear_json, from 2026-10-24; from
         2026-10-27 also the trial headwind ramps "trial"), newest first:
-        [{ts, icao, callsign, aircraft_type, ga, shear: {rwy, hdg, band, lvl,
-        trial}}] — for the ACI + WS view of the Windshear page.  ?full=1 (the
-        departures view of the Approach History, from 2026-10-27) adds
-        registration, time_utc, runway, rwy_heading (the runway direction, else
+        [{ts, icao, callsign, registration, aircraft_type, ga, shear: {rwy, hdg,
+        band, lvl, trial}}] — for the ACI + WS view of the Windshear page
+        (registration: from 2026-12-18 also without ?full=1, for the chart
+        hovers).  ?full=1 (the departures view of the Approach History, from
+        2026-10-27) adds time_utc, runway, rwy_heading (the runway direction, else
         the initial track) and the band winds "bands" {ft: {dir, spd, n}} in
         the format of the landings."""
         import json as _json
@@ -2667,6 +2668,7 @@ def create_app(
             if isinstance(sh, dict):                 # the fine profile: /api/windshear/flight-profile
                 sh.pop("hp", None)
             e = {"ts": r["ts"], "icao": r["icao"], "callsign": r["callsign"],
+                 "registration": r["registration"],     # also without ?full=1: the chart hovers (2026-12-18)
                  "aircraft_type": r["aircraft_type"], "ga": r["ga"], "shear": sh, "edr": ed}
             if full:
                 try:
@@ -2674,7 +2676,6 @@ def create_app(
                 except (TypeError, ValueError):
                     prof = {}
                 e.update({
-                    "registration": r["registration"],
                     "time_utc": time.strftime("%H:%M", time.gmtime(r["ts"])),
                     "runway": (sh or {}).get("rwy"),
                     "rwy_heading": (sh or {}).get("hdg") if (sh or {}).get("hdg") is not None else r["track"],
