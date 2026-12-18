@@ -37,7 +37,7 @@ notes of the latest versions are in `doc/whats_new.md` (the **What's new** windo
 ### Documentation
 
 - README: the Windshear map's selection, the alert log's hover and range, the Wind button, the new API row.
-- `doc/Windshear_User_Guide.pdf` **2.51** (35 pages): the head / tailwind band (a new part after the EDR lines on the map, and a row in the quick reference), the alert log's range and the registration in a go-around's hover, selecting from the map, and the sentence on the selected aircraft's label corrected. The guide was rebuilt from its source and the figures of 2.50, which also makes the file half the size (4.6 MB, before 9.1 MB): the figures no longer carry the hidden rest of the pages they were cut from. `doc/guides.md`.
+- `doc/Windshear_User_Guide.pdf` **2.52** (36 pages; 2.51 earlier in the evening, without the figure): the head / tailwind band (a new part after the EDR lines on the map, and a row in the quick reference), the alert log's range and the registration in a go-around's hover, selecting from the map, and the sentence on the selected aircraft's label corrected. The guide was rebuilt from its source and the figures of 2.50, which also makes the file about half the size (5.0 MB, before 9.1 MB): the figures no longer carry the hidden rest of the pages they were cut from. **2.52** adds Fig. 27, the Wind button on the live page after the deploy (18 Dec 2026 18:08 UTC, runway 15: *Wind HW* with +7 kt at 1 000 ft and +6 kt at 2 000 ft from six landings, and *Wind TW* with no tailwind to show) — two screenshots of the live page, cropped to the map. `doc/guides.md`.
 
 ---
 
