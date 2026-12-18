@@ -7,7 +7,12 @@ notes of the latest versions are in `doc/whats_new.md` (the **What's new** windo
 
 ---
 
-## v.18122026 — 2026-12-18 (Windshear page, evening: head / tailwind on the finals — the Wind button beside EDR; the alert log's range 3 / 6 / 12 / 24 h, 12 h by default; a click on an aircraft's square selects it; late evening: the registration in the chart hovers; Wind HW and the EDR lines together; the wind band in the phone app. Earlier: a click on a flight strip no longer puts the extended label on the map; the go-around line's hover shows the registration)
+## v.18122026 — 2026-12-18 (Windshear page, evening: head / tailwind on the finals — the Wind button beside EDR; the alert log's range 3 / 6 / 12 / 24 h, 12 h by default; a click on an aircraft's square selects it; late evening: the registration in the chart hovers; Wind HW and the EDR lines together; the wind band in the phone app; the badge as the phone app's icon. Earlier: a click on a flight strip no longer puts the extended label on the map; the go-around line's hover shows the registration)
+
+### Phone app: the MODE-S Wind badge as its icon (late evening; `static/icons/app-192.png`, `app-512.png`, `apple-touch-icon.png`)
+
+- **The home-screen icon of the phone app is now the MODE-S Wind badge** — the round emblem with the receiver's dot, the three arcs and the wind barb — instead of the icon drawn for the app in October (two profile lines and a barb on a grid). The three files keep their names and sizes (192, 512 and 180 px), so nothing else changes: the manifest and the page's links are as they were. The badge stands on a square of its own navy (`#1f3a5f`) and is drawn at 85 % of the square, so its light ring ends at 78 % of the width — inside the 80 % circle that Android guarantees to show whatever shape the launcher cuts (the icons are declared *any maskable*); checked as a square, a rounded square, a full circle and the 80 % circle. Made from `tmp_files/Images/MODE-S_Wind_Badge.png` (2000 px).
+- **When a phone shows it**: a newly installed app at once; an app already installed on Android when Chrome next refreshes the web app (it compares the icon after the app has been opened, usually within a few days); on an iPhone only after the app is removed from the Home Screen and added again. The full site's pages are not changed — where the emblem goes there is to be designed later.
 
 ### Phone app: head / tailwind on the finals (late evening; `static/js/app.js`, `web/templates/app.html`)
 
