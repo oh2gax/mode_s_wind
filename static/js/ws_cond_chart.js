@@ -103,6 +103,8 @@ const WsCondChart = (() => {
    * score 0–10, the windshear a headwind change in knots.
    */
   function _wsStrongLv(w) { return w && w.lvl && w.lvl !== 'none' ? w.lvl : null; }
+  // the registration after the type in a flight's hover line (2026-12-18)
+  function _rg(e) { const r = e && (e.registration || e.reg); return r ? ' ' + r : ''; }
   function _wsShortTxt(w) {
     if (!w) return 'no windshear report';
     const parts = [];
@@ -241,7 +243,7 @@ const WsCondChart = (() => {
         ctx.arc(x, y, 3, 0, Math.PI * 2);
         ctx.fillStyle = col;
         ctx.fill();
-        const lbl = `${p.e.time_utc} ${p.e.callsign || p.e.icao} ${p.e.aircraft_type || ''} ` +
+        const lbl = `${p.e.time_utc} ${p.e.callsign || p.e.icao} ${p.e.aircraft_type || ''}${_rg(p.e)} ` +
                     `${p.e.runway || ''}: ${p.idx.toFixed(1)} ${p.e.cond.lbl}` +
                     (withWs || lv ? `\nWindshear: ${_wsShortTxt(p.e.shear)}` : '') +
                     (withEdr && p.e.edr && p.e.edr.m != null ? `\nEDR ${p.e.edr.m.toFixed(2)} (${EDR_NAME[edrCls(p.e.edr.m)]})` : '');
@@ -448,7 +450,7 @@ const WsCondChart = (() => {
       const ee = p.e.edr;
       const tm = p.e.time_utc || new Date(p.ms).toISOString().slice(11, 16);
       wrHistDots.push({ x, y, dotR: 3, color: col, ms: p.ms,
-        label: `${tm} ${p.e.callsign || p.e.icao} ${p.e.aircraft_type || ''} ${p.e.runway || (p.e.shear && p.e.shear.rwy) || ''}${p.dep ? ' (departure)' : ''}: EDR ${ee.m.toFixed(2)} (${EDR_NAME[edrCls(ee.m)]})` +
+        label: `${tm} ${p.e.callsign || p.e.icao} ${p.e.aircraft_type || ''}${_rg(p.e)} ${p.e.runway || (p.e.shear && p.e.shear.rwy) || ''}${p.dep ? ' (departure)' : ''}: EDR ${ee.m.toFixed(2)} (${EDR_NAME[edrCls(ee.m)]})` +
                `\n200–1000 ft ${ee.lo != null ? ee.lo.toFixed(2) : '—'} · 1000–3000 ft ${ee.hi != null ? ee.hi.toFixed(2) : '—'} · strongest 2-km piece ${ee.pk.toFixed(2)}` });
     }
     ctx.restore();
@@ -525,7 +527,7 @@ const WsCondChart = (() => {
       const w = e.shear, x = xOf(e.ts * 1000);
       const lv = _wsStrongLv(w);
       if (lv) sum[lv]++;
-      const who = `${e.time_utc} ${e.callsign || e.icao} ${e.aircraft_type || ''} ${e.runway || ''} (landing)`;
+      const who = `${e.time_utc} ${e.callsign || e.icao} ${e.aircraft_type || ''}${_rg(e)} ${e.runway || ''} (landing)`;
       const tip = `${who}\nWindshear: ${_wsShortTxt(w)}` +
         (e.cond && e.cond.idx != null ? `\nACI ${e.cond.idx.toFixed(1)} ${e.cond.lbl}` : '');
       for (const [k, sign, loss] of [['loss', -1, true], ['gain', 1, false]]) {
@@ -553,7 +555,7 @@ const WsCondChart = (() => {
       diamond(x, y, 3.5, lvCol(w.band.lvl), false);
       const tm = new Date(e.ts * 1000).toISOString().slice(11, 16);
       wrHistDots.push({ x, y, dotR: 4, color: lvCol(w.band.lvl) === grey ? CT.roseLabel : lvCol(w.band.lvl),
-        label: `${tm} ${e.callsign || e.icao} ${e.aircraft_type || ''} ${w.rwy || ''} (departure${e.ga ? ', go-around climb-out' : ''})` +
+        label: `${tm} ${e.callsign || e.icao} ${e.aircraft_type || ''}${_rg(e)} ${w.rwy || ''} (departure${e.ga ? ', go-around climb-out' : ''})` +
                `\nWindshear: ${lv ? WS_LEVEL[lv].short + ' · ' : ''}band ${w.band.b} ft ${w.band.a > 0 ? '+' : ''}${Math.round(w.band.a)} kt ` +
                `against ${w.band.ref} kt (${w.band.n} flights in 45 min)` +
                (w.band.thr ? `\nTurboprop climb-out: limits ${w.band.thr} / ${+(w.band.thr * 1.5).toFixed(1)} kt` : '') });
@@ -571,7 +573,7 @@ const WsCondChart = (() => {
       ctx.fillStyle = gaCol; ctx.fill();
       const tm = new Date(e.ts * 1000).toISOString().slice(11, 16);
       wrHistDots.push({ x, y: yb - 4, dotR: 4, color: gaCol,
-        label: `${tm} go-around ${e.callsign || e.icao} ${e.ac_type || ''} RWY ${e.rwy || '?'}` +
+        label: `${tm} go-around ${e.callsign || e.icao} ${e.ac_type || ''}${_rg(e)} RWY ${e.rwy || '?'}` +
                `${e.count > 1 ? ` (${e.count}.)` : ''}${e.alt_ft != null ? ` at ${e.alt_ft} ft` : ''}` +
                (e.ws && e.ws !== 'none' ? `\nWindshear active: ${WS_LEVEL[e.ws] ? WS_LEVEL[e.ws].short : e.ws}` : '') });
     }

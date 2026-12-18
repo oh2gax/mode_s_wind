@@ -7,7 +7,11 @@ notes of the latest versions are in `doc/whats_new.md` (the **What's new** windo
 
 ---
 
-## v.18122026 — 2026-12-18 (Windshear page, evening: head / tailwind on the finals — the Wind button beside EDR; the alert log's range 3 / 6 / 12 / 24 h, 12 h by default; a click on an aircraft's square selects it. Earlier: a click on a flight strip no longer puts the extended label on the map; the go-around line's hover shows the registration)
+## v.18122026 — 2026-12-18 (Windshear page, evening: head / tailwind on the finals — the Wind button beside EDR; the alert log's range 3 / 6 / 12 / 24 h, 12 h by default; a click on an aircraft's square selects it; late evening: the registration in the chart hovers. Earlier: a click on a flight strip no longer puts the extended label on the map; the go-around line's hover shows the registration)
+
+### Windshear charts: the registration in a flight's hover (late evening; `static/js/ws_cond_chart.js`)
+
+- **The hover of a flight in the ACI, WS and EDR chart views has the registration after the type** — *callsign, type, registration, runway*, where it was *callsign, type, runway* — as the alert log's go-around hover got earlier today. It applies to a landing's dot (ACI, EDR) and its stem and diamond (WS), a departure's ring and hollow diamond, and a go-around's triangle. The records already carried it (`registration` of the landings and departures, `reg` of the go-arounds), so only the label changed (`_rg()`); a flight without a registration reads as before. The script is shared with the phone view, whose chart read-out shows the registration too. The cells of the ST and BL views are not changed. Tested in a browser: 15 real landings and three go-arounds in the three views, the tooltip under the mouse, and made-up landings and departures with and without a registration through the same drawing code; no page errors.
 
 ### Windshear map: head / tailwind on the finals (`static/js/windshear.js`, `web/app.py`, `web/templates/windshear.html`, `static/css/style.css`)
 
