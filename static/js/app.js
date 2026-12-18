@@ -1089,6 +1089,8 @@
               vec: lsGet('ms_app_ils_vec', 'off'),
               // departures on the map: hide (default) / show (from 2026-10-29)
               deps: lsGet('ms_app_ils_deps', 'hide'), edrmap: lsGet('ms_app_ils_edrmap', 'off'),
+              // head / tailwind on the finals of the map: off (default) / hw / tw (from 2026-12-18)
+              finwind: lsGet('ms_app_ils_finwind', 'off'),
               // the MCP / FCU selected altitude after the altitude: off (default) / on (from 2026-10-30)
               selalt: lsGet('ms_app_ils_selalt', 'off'),
               // the ICAO type after the callsign on the map: off (default) / on (from 2026-10-30)
@@ -1116,6 +1118,7 @@
   if (!['off', '30', '60', '120'].includes(I.vec)) I.vec = 'off';
   if (!['hide', 'show'].includes(I.deps)) I.deps = 'hide';
   if (!['off', '30', '60'].includes(I.edrmap)) I.edrmap = 'off';
+  if (!['off', 'hw', 'tw'].includes(I.finwind)) I.finwind = 'off';
   if (!['off', 'on'].includes(I.selalt)) I.selalt = 'off';
   if (!['off', 'on'].includes(I.actype)) I.actype = 'off';
   if (!['std', 'atc'].includes(I.lbl)) I.lbl = 'std';
@@ -1126,7 +1129,7 @@
                   ['app-ils-barbs', 'barbs', 'ms_app_ils_barbs'], ['app-ils-comp', 'comp', 'ms_app_ils_comp'],
                   ['app-ils-lvl', 'lvl', 'ms_ws_alert_lvl'], ['app-ils-show', 'show', 'ms_app_ils_show'],
                   ['app-ils-mapac', 'mapac', 'ms_app_ils_mapac'], ['app-ils-wschart', 'wschart', 'ms_app_ils_wschart'], ['app-ils-wsh', 'wsh', 'ms_app_ils_wsh'], ['app-ils-wsbl', 'wsbl', 'ms_app_ils_wsbl'], ['app-ils-blmast', 'blmast', 'ms_app_ils_blmast'],
-                  ['app-ils-vec', 'vec', 'ms_app_ils_vec'], ['app-ils-deps', 'deps', 'ms_app_ils_deps'], ['app-ils-edrmap', 'edrmap', 'ms_app_ils_edrmap'], ['app-ils-selalt', 'selalt', 'ms_app_ils_selalt'], ['app-ils-actype', 'actype', 'ms_app_ils_actype'], ['app-ils-lbl', 'lbl', 'ms_app_ils_lbl'], ['app-ils-mapst', 'mapst', 'ms_app_ils_mapst'],
+                  ['app-ils-vec', 'vec', 'ms_app_ils_vec'], ['app-ils-deps', 'deps', 'ms_app_ils_deps'], ['app-ils-edrmap', 'edrmap', 'ms_app_ils_edrmap'], ['app-ils-finwind', 'finwind', 'ms_app_ils_finwind'], ['app-ils-selalt', 'selalt', 'ms_app_ils_selalt'], ['app-ils-actype', 'actype', 'ms_app_ils_actype'], ['app-ils-lbl', 'lbl', 'ms_app_ils_lbl'], ['app-ils-mapst', 'mapst', 'ms_app_ils_mapst'],
                   ['app-ils-histopt', 'hist', 'ms_app_ils_hist'], ['app-ils-hshow', 'hshow', 'ms_app_ils_hshow']];
   for (const [id, key, ls] of ilsCtl) {
     $(id).value = I[key];
@@ -1135,6 +1138,7 @@
       if (key === 'show' || key === 'mapac' || key === 'deps') loadIls();   // the map needs positions (map=1 / near=1)
       if (key === 'wschart' || key === 'wsh' || key === 'wsbl' || key === 'blmast') { IW.at = 0; loadIlsWs(); }
       if (key === 'edrmap') { IE.at = 0; loadEdrTracks(); }
+      if (key === 'edrmap' || key === 'finwind') { IF.at = 0; loadFinWind(); }   // the wind's period follows the EDR's
       if (key === 'mapst' && I.mapst === 'atc' && window.L) loadAtc().then(drawIls).catch(() => {});
       if (key === 'hist' || key === 'deps') { IHist.at = 0; IHist.open.clear(); loadIlsHist(); }
     });
@@ -1262,6 +1266,7 @@
     const m = L.map('app-ils-map', { zoomControl: true, attributionControl: true })
                .setView(sv ? [sv.lat, sv.lon] : [WS_AIRPORT_LAT, WS_AIRPORT_LON], sv ? sv.z : IM_HOME_ZOOM);
     m.attributionControl.setPrefix(false);
+    m.on('zoomend', () => { if (I.finwind !== 'off') drawIlsMap(); });   // the wind values keep their distance in pixels
     m.on('moveend', () => {
       if (!m.getSize().x) return;
       const c = m.getCenter();
@@ -1367,6 +1372,102 @@
     } catch (_) { IE.at = 0; return; }
     drawIls();
   }
+  // Head / tailwind on the finals of the map (from 2026-12-18; RESEARCH, option Off / Headwind /
+  // Tailwind — the Windshear page's Wind button): the median headwind along the runway of the
+  // landings of the period (the EDR option's, else 30 min) per 200-ft piece of the 3° path
+  // (/api/windshear/final-wind), fetched at most once a minute while the option is on
+  const IF = { data: null, at: 0, min: 0 };
+  const fwMin = () => (I.edrmap === 'off' ? 0 : parseInt(I.edrmap, 10) || 0) || 30;
+  // 'hwu': Headwind with the EDR lines on — a wide half-transparent band under them, in colours
+  // of its own (EDR's green / yellow / orange / red mean something else)
+  const fwKind = () => I.finwind === 'hw' && I.edrmap !== 'off' ? 'hwu' : I.finwind;
+  function fwCol(hw, kind) {
+    const lt = isLight();
+    const vio = hw < -10 ? (lt ? '#6d28d9' : '#7c3aed') : hw < -5 ? (lt ? '#8b5cf6' : '#a78bfa') : null;
+    if (kind === 'tw') return vio;
+    if (kind === 'hwu') return vio || (hw > 5 ? (lt ? '#0284c7' : '#38bdf8') : (lt ? '#64748b' : '#94a3b8'));
+    return hw > 5 ? (lt ? '#15803d' : '#4ade80') : hw < -5 ? (lt ? '#b91c1c' : '#f87171') : (lt ? '#a16207' : '#fbbf24');
+  }
+  async function loadFinWind() {
+    if (I.finwind === 'off') return;
+    const min = fwMin();
+    if (Date.now() - IF.at < 60000 && IF.min === min) return;
+    IF.at = Date.now(); IF.min = min;
+    try { IF.data = await (await fetch(`/api/windshear/final-wind?minutes=${min}`, { cache: 'no-store' })).json(); }
+    catch (_) { IF.at = 0; return; }
+    drawIls();
+  }
+  const FW_RAD = Math.PI / 180;
+  const fwBrg = (a, b) => (Math.atan2(Math.sin((b[1] - a[1]) * FW_RAD) * Math.cos(b[0] * FW_RAD),
+    Math.cos(a[0] * FW_RAD) * Math.sin(b[0] * FW_RAD) - Math.sin(a[0] * FW_RAD) * Math.cos(b[0] * FW_RAD) * Math.cos((b[1] - a[1]) * FW_RAD)) / FW_RAD + 360) % 360;
+  const fwNm = (a, b) => Math.hypot((a[0] - b[0]) * 60, (a[1] - b[1]) * 60 * Math.cos(a[0] * FW_RAD));
+  const fwDest = (o, brg, d) => [o[0] + d * Math.cos(brg * FW_RAD) / 60, o[1] + d * Math.sin(brg * FW_RAD) / (60 * Math.cos(o[0] * FW_RAD))];
+  // the drawn final of a runway (the overlay's line that starts within 0.7 NM of the threshold and
+  // runs within 15° of the runway's outbound direction), else the threshold and the heading
+  function fwLine(rw) {
+    const out = (rw.hdg + 180) % 360;
+    let best = null;
+    for (const f of ((IM.geo && IM.geo.ils && IM.geo.ils.features) || [])) {
+      const c = f.geometry && f.geometry.type === 'LineString' ? f.geometry.coordinates : null;
+      if (!c || c.length < 2) continue;
+      const A = [c[0][1], c[0][0]], B = [c[c.length - 1][1], c[c.length - 1][0]];
+      for (const [n, x] of [[A, B], [B, A]]) {
+        const d0 = fwNm(rw.thr, n), off = Math.abs(((fwBrg(n, x) - out + 540) % 360) - 180);
+        if (d0 <= 0.7 && off <= 15 && (!best || d0 < best.d0)) best = { o: n, brg: fwBrg(n, x), d0 };
+      }
+    }
+    return best || { o: rw.thr, brg: out, d0: 0 };
+  }
+  const fwKt = v => `${v > 0 ? '+' : v < 0 ? '\u2212' : ''}${Math.abs(Math.round(v))}`;
+  // the band (drawn before the EDR lines, so under them) and the line under the map
+  function drawFinWind(halo) {
+    const kind = fwKind(), tw = kind === 'tw', under = kind !== 'hw', light = isLight();
+    const el = $('app-ils-fw');
+    if (el) el.hidden = kind === 'off';
+    if (kind === 'off') return;
+    const min = fwMin(), per = min < 60 ? min + ' min' : '1 h';
+    // every runway with landings, whatever the Runway option says — as the EDR lines
+    const R = IF.data && IF.min === min ? (IF.data.rwys || []) : null;
+    const ink = light ? '#0b1220' : '#f1f5f9';
+    // the values stand 24 px beside the line (at least 0.45 NM): on a phone the map is often zoomed out
+    const off = Math.max(0.45, 24 * 40075016.686 * Math.cos(WS_AIRPORT_LAT * FW_RAD) / Math.pow(2, IM.map.getZoom() + 8) / 1852);
+    for (const rw of (R || [])) {
+      const ln = fwLine(rw), at = d => fwDest(ln.o, ln.brg, d - ln.d0);
+      const side = (rw.hdg + (/L$/.test(rw.rwy) ? -90 : 90) + 360) % 360;      // labels on the outer side of a pair of finals
+      const lbl = (b, col) => L.marker(fwDest(at((b.d[0] + b.d[1]) / 2), side, off), { interactive: false, keyboard: false,
+        icon: L.divIcon({ className: 'ws-fw-lbl', iconSize: [34, 14], iconAnchor: [17, 7],
+          html: `<span style="color:${ink};border-color:${col}">${fwKt(b.hw)}</span>` }) }).addTo(IM.ac);
+      let worst = null;
+      for (const b of rw.bands) {
+        const col = fwCol(b.hw, kind);
+        if (!col) continue;
+        const p = [at(b.d[0]), at(b.d[1])];
+        if (!under) L.polyline(p, { interactive: false, color: halo, weight: 8, opacity: 0.6, lineCap: 'butt' }).addTo(IM.ac);
+        L.polyline(p, { interactive: false, color: col, lineCap: 'butt', weight: tw ? 9 : under ? 11 : 5.5, opacity: tw ? 0.8 : under ? 0.6 : 0.95 }).addTo(IM.ac);
+        if (!tw && (b.ft === 1000 || b.ft === 2000 || b.ft === 3000)) lbl(b, col);
+        if (tw && (!worst || b.hw < worst.hw)) worst = b;
+      }
+      if (tw && worst) lbl(worst, fwCol(worst.hw, 'tw'));
+    }
+    if (!el) return;
+    const vcol = kind === 'hwu' ? 'hwu' : 'hw';
+    const sw = (v, n) => `<span style="color:${fwCol(v, kind)}">\u25a0</span> ${n}`;
+    const key = (tw ? [sw(-7, 'tailwind 5\u201310 kt'), sw(-12, 'over 10 kt')]
+               : kind === 'hwu' ? [sw(8, 'headwind > 5 kt'), sw(0, '\u00b15 kt'), sw(-7, 'tailwind 5\u201310 kt'), sw(-12, 'over 10 kt')]
+               : [sw(8, 'headwind > 5 kt'), sw(0, '\u00b15 kt'), sw(-8, 'tailwind > 5 kt')]).join(' ');
+    let h = `<b>${tw ? 'Tailwind' : 'Headwind'} on final, last ${per}</b> <span class="dim">${key}</span>`;
+    if (!R) h += ' \u00b7 loading\u2026';
+    else if (!R.length) h += ' \u00b7 no landings with wind';
+    else for (const rw of R.slice(0, 3)) {
+      const at3 = rw.bands.filter(b => b.ft === 1000 || b.ft === 2000 || b.ft === 3000)
+        .map((b, i) => `<b style="color:${fwCol(b.hw, vcol)}">${fwKt(b.hw)}</b>${i ? '' : ' kt'} at ${b.ft} ft`).join(', ');
+      const m = rw.min && rw.min.hw < 0
+        ? ` \u00b7 strongest tailwind <b style="color:${fwCol(rw.min.hw, vcol)}">${Math.abs(Math.round(rw.min.hw))} kt</b> at ${rw.min.ft} ft (${esc(rw.min.cs || '')} ${new Date(rw.min.ts * 1000).toISOString().slice(11, 16)})`
+        : ' \u00b7 no tailwind';
+      h += `<br>${esc(rw.rwy)} \u00b7 ${rw.n} landing${rw.n === 1 ? '' : 's'}, median: ${at3 || '\u2014'}${m}`;
+    }
+    el.innerHTML = h + ' <span class="ws-research-tag">research</span>';
+  }
   function drawIlsMap() {
     if (!IM.map) return;
     imTheme();
@@ -1386,6 +1487,7 @@
     // the strongest on top: the colour shows the worst piece of the period
     const SG = []; for (const t of ET) for (const g of t.seg) if (g.p.length > 1) SG.push(g);
     SG.sort((x, y) => x.e - y.e);
+    drawFinWind(atc ? AP.bg : light ? '#ffffff' : '#0b1220');      // the wind band first: the EDR lines lie over it
     // thin lines (from 2026-10-30; were 5 px on an 8-px halo) so that the aircraft and
     // their labels stay readable over them
     for (const g of SG) {
@@ -1484,7 +1586,7 @@
     const items = IM.items || [];
     if (!items.length || !IM.lblStyle) return;
     g.globalAlpha = 1;
-    const obst = AtcDisplay.domObstacles(m, '.leaflet-control-zoom, .ms-map-home, .leaflet-control-attribution');
+    const obst = AtcDisplay.domObstacles(m, '.leaflet-control-zoom, .ms-map-home, .leaflet-control-attribution, #app-ils-map .ws-fw-lbl');   // + the wind values (2026-12-18)
     if (IM.ilsFeat) obst.push(...AtcDisplay.lineObstacles(m, IM.ilsFeat, W, H));
     const lbls = [];
     for (const it of items) {
@@ -1792,6 +1894,7 @@
       drawIls();
       if (I.wschart !== 'off' || I.wsbl !== 'off') loadIlsWs();
       if (I.edrmap !== 'off') loadEdrTracks();
+      if (I.finwind !== 'off') loadFinWind();
       loadBlNow();
       if (I.hist !== 'off') loadIlsHist();
     } catch (_) { $('app-sub').textContent = 'Could not load the approach traffic.'; }

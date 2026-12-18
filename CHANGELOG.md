@@ -7,7 +7,14 @@ notes of the latest versions are in `doc/whats_new.md` (the **What's new** windo
 
 ---
 
-## v.18122026 — 2026-12-18 (Windshear page, evening: head / tailwind on the finals — the Wind button beside EDR; the alert log's range 3 / 6 / 12 / 24 h, 12 h by default; a click on an aircraft's square selects it; late evening: the registration in the chart hovers; Wind HW and the EDR lines together. Earlier: a click on a flight strip no longer puts the extended label on the map; the go-around line's hover shows the registration)
+## v.18122026 — 2026-12-18 (Windshear page, evening: head / tailwind on the finals — the Wind button beside EDR; the alert log's range 3 / 6 / 12 / 24 h, 12 h by default; a click on an aircraft's square selects it; late evening: the registration in the chart hovers; Wind HW and the EDR lines together; the wind band in the phone app. Earlier: a click on a flight strip no longer puts the extended label on the map; the go-around line's hover shows the registration)
+
+### Phone app: head / tailwind on the finals (late evening; `static/js/app.js`, `web/templates/app.html`)
+
+- **The ILS approach view's map has the Windshear page's wind band**: a new option *Wind on the finals (research)* — Off (default) / Headwind / Tailwind, remembered (`ms_app_ils_finwind`) — under *Turbulence on the map*. Same data and rules as the Wind button: the median wind along the runway of the landings of the turbulence option's period (30 min with it off) in 200-ft pieces of each final; *Headwind* alone in green / amber / red, with the turbulence on as a wide half-transparent band under the EDR lines in blue / grey / violet; *Tailwind* only the pieces over 5 kt, violet, under the EDR lines. No server change (`/api/windshear/final-wind`).
+- **Fitted to a phone**: the values at 1 000 / 2 000 / 3 000 ft stand 24 px beside the line whatever the zoom (on the page they are 0.45 NM off, which on a zoomed-out phone map put them on the band), and the aircraft labels move out of their way. Instead of the page's box, a line under the turbulence line gives the key and, per runway, the landings, the medians and the strongest tailwind of one landing. Every runway with landings is drawn, whatever the *Runway* option says — as the EDR lines are. The options' note describes it.
+- Tested in a phone-sized browser (412 × 915) with the 15 real landings on 22L: Headwind + turbulence 1 h → 14 pieces of 11 px at 0.6 drawn before the 63 EDR lines, three values, the line under the map; switched on the page to Tailwind (five pieces, one value) and to Headwind with the turbulence off (14 pieces on their halo, amber and red, period 30 min); Off → nothing and the line hidden; stored choice kept; no page errors. Not yet seen on a real phone.
+- **Not done: the Mobile guide.** Its source exists only as a project document and would have to be retyped before it can be rebuilt (72 pages); it follows as its own step.
 
 ### Windshear map: Wind HW and the EDR lines together (late evening; `static/js/windshear.js`)
 
