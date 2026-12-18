@@ -98,7 +98,7 @@ All views of the **Sounding page** and the **Wind Map** page, with the physics b
 
 ## Windshear detection and the Windshear page
 file: Windshear_User_Guide.pdf
-version: 2.53
+version: 2.54
 date: 2026-12-18
 pages: 36
 open: windshear
@@ -115,7 +115,7 @@ How MODE-S Wind finds low-level windshear from the aircraft's own Mode S replies
 - **Turbulence (EDR)** (research): the ICAO turbulence measure of every landing and departure from the aircraft's own replies (departures up to 5 000 ft), the **EDR + WS** and **ACI + EDR** views and the Approach History **EDR** view with its filter
 - **METAR and pilot reports**: the METAR windshear groups (`WS R22L`) and the pilot reports (ARS, WXREP) near the airport on the ACI + windshear view, and the Approach History's **Reports** list with the archive of windshear METARs
 - **Any day in the chart window**: the ACI, WS, EDR, BL and ST views for a chosen date (yesterday or any stored day) instead of the last hours, with the WS and ST views of 2 November 2026
-- **New in 2.51 to 2.53**: the **Wind** button — the median head- or tailwind of the recent landings drawn along each final, alone (*Wind HW*) or as a tailwind band under the EDR lines (*Wind TW*), with a figure from the live page (2.52); with EDR on, *Wind HW* lies under the EDR lines in blue, grey and violet (2.53); the alert log's **time range**; choosing an aircraft by a **click on its square** on the map; and the selected aircraft no longer shows the extended label on this page
+- **New in 2.51 to 2.54**: the **Wind** button — the median head- or tailwind of the recent landings drawn along each final, alone (*Wind HW*) or as a tailwind band under the EDR lines (*Wind TW*), with a figure from the live page (2.52); with EDR on, *Wind HW* lies under the EDR lines in blue, grey and violet (2.53, the figure showing it from 2.54); the alert log's **time range**; choosing an aircraft by a **click on its square** on the map; and the selected aircraft no longer shows the extended label on this page
 - Cases from October 2026 (the wind change of 17 October, a shear layer on 23 October, turbulence on 26 October), first results and the limitations
 
 ## Mode S & ADS-B and the Statistics page

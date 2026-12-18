@@ -11,7 +11,7 @@ development (v.DDMMYYYY). The full technical history is in CHANGELOG.md.
 - **Windshear page: a click on a flight strip only selects the aircraft** — its wind data show in the profile as before, but the large extended label no longer appears on the map for it. The extended label is shown with the **Hover** button, for the aircraft under the mouse.
 - **Windshear Alert log: the registration of a go-around** — hovering a go-around line now ends with the registration after the callsign and type, for example *Aircraft: FIN1M  A319  OH-LVC*.
 - **Windshear charts: the registration in the hover** — pointing at a landing or a departure in the ACI, WS or EDR chart now shows its registration after the type (*callsign, type, registration, runway*); a go-around's triangle does the same, and so does the phone's chart read-out.
-- **Windshear guide 2.52** (User guides) — describes the Wind button, with a picture of it from the live page, the alert log's time range and choosing an aircraft from the map. The file is also about half the size it was.
+- **Windshear guide 2.54** (User guides) — describes the Wind button, with a picture of it from the live page, the alert log's time range and choosing an aircraft from the map. The file is also about half the size it was.
 
 ## v.05122026 — Own MLAT: the slow tracks near the airport are gone
 
