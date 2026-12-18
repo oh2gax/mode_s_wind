@@ -3,6 +3,11 @@
 Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY). The full technical history is in CHANGELOG.md.
 
+## v.18122026 — Windshear page: selecting a flight strip no longer changes the map label; registration in the go-around hover
+
+- **Windshear page: a click on a flight strip only selects the aircraft** — its wind data show in the profile as before, but the large extended label no longer appears on the map for it. The extended label is shown with the **Hover** button, for the aircraft under the mouse.
+- **Windshear Alert log: the registration of a go-around** — hovering a go-around line now ends with the registration after the callsign and type, for example *Aircraft: FIN1M  A319  OH-LVC*.
+
 ## v.05122026 — Own MLAT: the slow tracks near the airport are gone
 
 - **Own MLAT map: creeping tracks are left out also when there is a second candidate** (MLAT right) — yesterday's change took slow, unresolved tracks off the map, but only when the track was the single candidate for the aircraft. After the first night it was clear what remained: slow unresolved tracks close to the airport that belonged to aircraft far away, each of them with a second candidate position. They are now left out as well. An unresolved track at 5 000 ft or higher that has moved at under 100 kt for half a minute is not drawn until it moves like an aircraft or is confirmed. In the test on recorded traffic this removed about 1 250 wrong positions for 8 right ones; positions shown as certain do not change. A new track can still appear for its first half minute, before its speed can be measured.

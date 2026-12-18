@@ -452,11 +452,16 @@ var wsHoverOn = (() => { try { return localStorage.getItem('ms_ws_hover') === '1
 var wsHov = null;                // the hover (created after the canvas below)
 let wsLblRects = {};             // the label boxes of the last draw
 const wsAtcLvl3 = pa => wsAtcAlt(pa).replace(/^(A|FL)/, '');
-// The selected aircraft's extended label (ATC style, from 2026-10-31, as the Live Map):
-// the aircraft chosen by a click on its strip (not Auto) shows the six-line extended
+// The selected aircraft's extended label (ATC style, 2026-10-31 to 2026-12-18, as the Live
+// Map): the aircraft chosen by a click on its strip (not Auto) showed the six-line extended
 // label in the palette's grey, also with Hover off, its values from /api/live/ac/<icao>
-// at once and every 2 s while it stays selected.
+// at once and every 2 s while it stayed selected.
+// OFF from 2026-12-18: a click on a strip selects the aircraft for its wind data in the
+// profile (barbs, components) and nothing else; the extended label is the Hover button's.
+// WS_SEL_EXT = true brings the label of the selection back.
+const WS_SEL_EXT = false;
 const wsSelExtIcao = () => {
+  if (!WS_SEL_EXT) return null;
   // (the first draw of the canvas comes before the barb state below is declared)
   try { return (wsLblAtc() && barbLayerActive && !barbAutoActive && barbSelectedIcao) || null; }
   catch (_) { return null; }
@@ -2152,7 +2157,7 @@ function renderWsLog() {
       const landTxt = e.land_rwy
         ? `\nLanded RWY ${e.land_rwy} at ${_hms(e.land_ts).slice(0, 5)} UTC, ${Math.max(1, Math.round((e.land_ts - e._ts / 1000) / 60))} min after the go-around`
         : (Date.now() - e._ts > 7200e3 ? '\nNo landing recorded within 2 h' : '\nNo landing recorded yet');
-      const tip = `${A.full} ${e._time} UTC  ·  ${A.ago}\nRWY ${e.rwy}  ·  ✈ Go-Around  ·  ${e._ordinal} go-around of this flight\nAlt: ${e.alt_ft} ft${lowTxt}${wsTxt}${landTxt}\nAircraft: ${e.callsign || e.icao}${e.ac_type ? '  ' + e.ac_type : ''}`;
+      const tip = `${A.full} ${e._time} UTC  ·  ${A.ago}\nRWY ${e.rwy}  ·  ✈ Go-Around  ·  ${e._ordinal} go-around of this flight\nAlt: ${e.alt_ft} ft${lowTxt}${wsTxt}${landTxt}\nAircraft: ${e.callsign || e.icao}${e.ac_type ? '  ' + e.ac_type : ''}${e.reg ? '  ' + e.reg : ''}`;
       // HH:MM as the alerts, with the date from an earlier day (the seconds and the landing
       // that followed are in the hover)
       return `<div class="ws-log-entry-compact ws-log-ga${A.cls}"
@@ -3690,7 +3695,7 @@ document.getElementById('ws-strips').addEventListener('click', e => {
   barbSelectedIcao = (barbSelectedIcao === icao) ? null : icao;
   drawIlsProfile(lastAircraft.filter(ac => ac.in_corridor), lastShearEvents);
   renderStrips(lastAircraft, lastShearEvents);
-  wsSelExtSync();                       // the map: the extended label of the clicked aircraft (ATC)
+  wsSelExtSync();                       // (the extended label of the clicked aircraft: off from 2026-12-18, WS_SEL_EXT)
 });
 
 

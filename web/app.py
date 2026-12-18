@@ -2284,6 +2284,15 @@ def create_app(
 
     _ga_land_cache: dict = {}
 
+    def _ga_reg(icao) -> str | None:
+        """The registration of a go-around's aircraft from the aircraft database
+        (cached there), or None — for the alert log's hover (from 2026-12-18)."""
+        try:
+            from collector import aircraft_db
+            return aircraft_db.lookup(icao)[0] if icao else None
+        except Exception:                              # noqa: BLE001
+            return None
+
     def _ga_landings(events: list) -> list:
         """The go-around events of /api/windshear/state with the landing that
         followed (from 2026-11-01): "land_rwy" / "land_ts" of the aircraft's next
@@ -2295,6 +2304,8 @@ def create_app(
         db = None
         for e in events:
             e = dict(e)
+            if not e.get("reg"):
+                e["reg"] = _ga_reg(e.get("icao"))       # the registration, for the alert log's hover (2026-12-18)
             key = (e.get("icao"), round(e.get("ts") or 0))
             hit = _ga_land_cache.get(key)
             if hit is None and e.get("icao") and e.get("ts"):
@@ -2870,7 +2881,8 @@ def create_app(
         """The go-arounds of one UTC ?date=YYYY-MM-DD (from 2026-11-03, the chart
         window's date), oldest first, in the form of the live ga_events of
         /api/windshear/state: [{ts, icao, callsign, ac_type, rwy, alt_ft, count,
-        low, ws}]."""
+        low, ws, reg}] (reg: the registration from the aircraft database, from
+        2026-12-18)."""
         import re as _re
         date = request.args.get("date") or ""
         if not _re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
@@ -2883,7 +2895,8 @@ def create_app(
             rows = []
         return jsonify([{"type": "go_around", "ts": r["ts"], "icao": r["icao"], "callsign": r["callsign"],
                          "ac_type": r["aircraft_type"], "rwy": r["runway"] or "?", "alt_ft": r["alt_ft"],
-                         "count": r["count"], "low": bool(r["low"]), "ws": r["ws"] or "none"} for r in rows])
+                         "count": r["count"], "low": bool(r["low"]), "ws": r["ws"] or "none",
+                         "reg": _ga_reg(r["icao"])} for r in rows])
 
     @app.route("/api/windshear/approach-history/clear", methods=["POST"])
     def windshear_approach_history_clear_api():

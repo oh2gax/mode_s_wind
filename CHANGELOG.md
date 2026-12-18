@@ -7,6 +7,20 @@ notes of the latest versions are in `doc/whats_new.md` (the **What's new** windo
 
 ---
 
+## v.18122026 — 2026-12-18 (Windshear page: a click on a flight strip no longer puts the extended label on the map; the go-around line's hover shows the registration)
+
+### Windshear page (`static/js/windshear.js`, `web/app.py`)
+
+- **A click on a flight strip no longer shows the extended label on the map.** Selecting an aircraft from its strip is for its wind data in the profile. From 31 October the selection also put the six-line extended label on the aircraft's map symbol (with the ATC labels), as the Live Map does for its selected aircraft — on this page that was not wanted. The selection now changes nothing on the map except the thin frame around the aircraft's square; the extended label is the **Hover** button's alone. `WS_SEL_EXT = false` in `windshear.js` (`true` brings the old behaviour back). The Live Map is unchanged.
+- **The hover of a go-around line in the Windshear Alert log shows the registration**: *Aircraft: FIN1M  A319  OH-LVC* (before: callsign and type). The go-around events of `/api/windshear/state` and of `/api/windshear/go-arounds` (a chosen day) carry `reg`, looked up in the aircraft database when they are served (`_ga_reg` in `web/app.py`); the go-around table is unchanged and nothing new is stored. No registration in the database: the line ends with the type as before.
+- **Tested in a browser on a test server** with simulated landings on 22L and a go-around: after a click on a strip the aircraft is selected and its label keeps its size (before the change it grew from 28 to 80 px, the extended label); the go-around's hover ends with the registration, for the live list and for a chosen day.
+
+### Documentation
+
+- README: the Windshear map's selection and the alert log's hover. The Windshear guide's sentence on the selected aircraft's label will be corrected with the guide's next version.
+
+---
+
 ## v.05122026 — 2026-12-05 (Own MLAT: a creeping track is left out also when it has a second candidate; the first night and morning with the corrected engine checked against the recording)
 
 ### Own MLAT: creeping tracks with a second candidate (`collector/mlat_fix.py`)
