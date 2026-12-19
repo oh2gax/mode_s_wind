@@ -3,10 +3,14 @@
 Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY). The full technical history is in CHANGELOG.md.
 
+## v.19122026 — Phone app: the new icon for an app that is already installed
+
+- **The badge icon now reaches an installed app.** Yesterday's new icon did not appear on a phone that already had the app: Chrome does not fetch an icon again from an address it already knows. The icon addresses now change with the picture. On Android, open the app; Chrome then offers the new icon for approval, and it shows on the Home Screen and the opening screen after the app has been closed. If nothing is offered, remove the app from the Home Screen and add it again (*Add to Home Screen*) — that always works, and it is the way on an iPhone.
+
 ## v.18122026 — Windshear page: head / tailwind on the approach lines; a time range for the alert log; select an aircraft from the map
 
 - **Windshear map: head or tailwind along the finals** — a new **Wind** button beside *EDR* steps *Off → Wind HW → Wind TW*. From the landings of the last 30 minutes or hour, each runway in use gets a band along its approach line, coloured by the median headwind in every 200 ft from 200 to 3 000 ft. **HW** shows the whole final — green headwind over 5 kt, amber within ±5 kt, red tailwind over 5 kt — with the values beside it; when *EDR* is on as well, the band lies wide and half-transparent under the EDR lines in blue (headwind over 5 kt), grey (±5 kt) and violet (tailwind), so that both are seen. **TW** marks only the parts with more than 5 kt of tailwind, in violet, under the EDR lines, so that turbulence and tailwind can be seen together. The box at the lower left gives the medians at 1 000, 2 000 and 3 000 ft and the strongest tailwind a single landing had.
-- **Phone app: a new icon** — the app's home-screen icon is now the round MODE-S Wind badge. A phone that already has the app gets it by itself on Android after a few days of use; on an iPhone remove the app from the Home Screen and add it again.
+- **Phone app: a new icon** — the app's home-screen icon is now the round MODE-S Wind badge. For a phone that already has the app, see v.19122026 above.
 - **Phone app: the wind band on the ILS approach map** — a new option *Wind on the finals (research)* under *Turbulence on the map*: Off, Headwind or Tailwind. It draws the same band as the Windshear page's Wind button, with the values beside the finals and a line under the map with the medians and the strongest tailwind.
 - **Windshear Alert log: choose how far back it reaches** — a button in the log's header steps *3 h → 6 h → 12 h → 24 h*. It starts at **12 h**, so yesterday evening's go-arounds no longer stand in the morning's list; choose 24 h to see them.
 - **Windshear map: click an aircraft to select it** — a click on the square of an aircraft on an approach selects it for the wind display, as a click on its flight strip does; a second click deselects.

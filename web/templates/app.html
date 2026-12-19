@@ -13,8 +13,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="MODE-S Wind">
   <link rel="manifest" href="{{ url_for('app_manifest') }}" crossorigin="use-credentials">
-  <link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='icons/app-192.png') }}">
-  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+  <link rel="icon" type="image/png" sizes="192x192" href="{{ icon_url('app-192.png') }}">
+  <link rel="apple-touch-icon" href="{{ icon_url('apple-touch-icon.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   {% if pilot_view %}<link rel="stylesheet" href="{{ url_for('static', filename='css/pilot.css') }}">{% endif %}

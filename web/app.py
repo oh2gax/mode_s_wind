@@ -8,6 +8,7 @@ file managed on the Maintenance page (web/users.py).  Logins, refused
 requests and misuse are written to logs/access.log (web/access_log.py).
 """
 
+import hashlib
 import ipaddress
 import json
 import logging
@@ -349,6 +350,26 @@ def create_app(
             pass
         return resp
 
+    # ── Home-screen icons of the mobile view: an address that changes with the picture ──
+    # From 2026-12-19.  Chrome (144 and later) takes the icon addresses of an installed
+    # web app as fixed: a new picture at the same address is never fetched again, so the
+    # icon of an installed app did not change when the files were replaced on 18 Dec.
+    # Each icon URL therefore carries ?v=<first 8 hex digits of the file's MD5>: the
+    # manifest's `icons` change when a file does, and Chrome offers the update.
+    _icon_ver = {}                         # name -> (mtime, v)
+
+    def _icon_url(name):
+        path = os.path.join(app.static_folder, "icons", name)
+        try:
+            mt = os.path.getmtime(path)
+            c = _icon_ver.get(name)
+            if not c or c[0] != mt:
+                with open(path, "rb") as f:
+                    c = _icon_ver[name] = (mt, hashlib.md5(f.read()).hexdigest()[:8])
+            return url_for("static", filename="icons/" + name, v=c[1])
+        except OSError:
+            return url_for("static", filename="icons/" + name)
+
     # ── Template globals — config badges shown in every page's navbar ─────
 
     @app.context_processor
@@ -359,6 +380,7 @@ def create_app(
             "storage_mode":      cfg.STORAGE_MODE,
             "carto_api_key":     cfg.CARTO_API_KEY,
             "app_version":       whats_new.version(),    # v.DDMMYYYY (doc/whats_new.md, CHANGELOG.md)
+            "icon_url":          _icon_url,              # home-screen icons with ?v= (2026-12-19)
             "guide_links":       whats_new.guide_links(), # ? buttons -> user guide PDFs
             # the shared test login is being phased out (web/shared_login.py):
             # its state for the navbar chip / notice, None for everyone else
@@ -692,8 +714,8 @@ def create_app(
             "start_url": "/app", "scope": "/app", "display": "standalone", "orientation": "any",
             "background_color": "#0f1923", "theme_color": "#0f1923",
             "icons": [
-                {"src": url_for("static", filename="icons/app-192.png"), "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
-                {"src": url_for("static", filename="icons/app-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+                {"src": _icon_url("app-192.png"), "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+                {"src": _icon_url("app-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
             ],
         }
         return Response(json.dumps(man), mimetype="application/manifest+json")
