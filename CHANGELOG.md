@@ -7,7 +7,15 @@ notes of the latest versions are in `doc/whats_new.md` (the **What's new** windo
 
 ---
 
-## v.19122026 — 2026-12-19 (Phone app: the new icon now reaches an app that is already installed; Windshear charts: landings, departures or both — also in the phone app)
+## v.19122026 — 2026-12-19 (Phone app: the new icon now reaches an app that is already installed; Windshear charts: landings, departures or both — also in the phone app; evening: Mobile guide 1.93, Windshear guide 2.56)
+
+### Documentation: Mobile guide 1.93, Windshear guide 2.56 (evening; `doc/Mobile_User_Guide.pdf`, `doc/Windshear_User_Guide.pdf`, `doc/guides.md`)
+
+- **`doc/Mobile_User_Guide.pdf` 1.93** (73 pages) describes what the phone app got on 18 and 19 December: **Wind on the finals** in the ILS approach view (a paragraph, a row in the options table and a figure of four screens: Headwind alone, Headwind under the turbulence lines, Tailwind, the option in the menu); the **Flights** option of the *EDR · WS · ACI · ST* view (a paragraph and a figure of three screens); the **registration** in the read-out of a tapped flight; the **badge icon** — the picture beside *Add to Home Screen* is the new icon, with a paragraph on how a phone that already has the app gets it, and an entry under *When something looks wrong*. Two rows were added to the quick reference, which is now two tables: one no longer fitted on a page.
+- **The seven new screens are drawn on the test server from stored flights only**: the 15 landings (all on 22L) and 8 departures of 4 December 2026, 08–09 UTC, moved to the present, with no simulated aircraft — the captions say so. The map is in the ATC style, which has no map tiles. That hour had a tailwind above about 2 000 ft (medians +3, −4 and −13 kt at 1 000, 2 000 and 3 000 ft), so one picture shows amber and red, and the next grey and violet under the turbulence lines.
+- **The guide's source was rebuilt before the changes.** Its text was typed again from the stored copy and its 137 pictures were taken out of the 1.92 PDF unchanged (the original image data, not page cuts). Built again as 1.92 it matched the published PDF: the same 30 985 words on the same 72 pages, and every page rendering the same. The 1.93 changes were then made by a script in which each replaced text must occur exactly once.
+- **`doc/Windshear_User_Guide.pdf` 2.56** (36 pages): the lower picture of the Wind button's figure is replaced. Until now it showed *Wind TW* with no tailwind to draw; it now shows *Wind HW* with *EDR 1 h* on the live page on 19 December at 17:50 UTC, runways 04L and 04R in use — grey within ±5 kt on the lower part of both finals, violet higher up (−13 kt at 3 000 ft on 04L, −9 kt on 04R), the values on the outer sides of the two finals. This is also the first time the grey and violet pieces were seen on the live page; until now they had only been seen in tests.
+- `doc/guides.md`: Mobile guide 1.93 (73 pages, 19 Dec 2026) and Windshear guide 2.56 with what is new in each. README: the Mobile guide's version note.
 
 ### Windshear charts: All / App / Dep (`static/js/windshear.js`, `web/templates/windshear.html`)
 
