@@ -2683,6 +2683,9 @@ let wrCondHours          = WR_COND_RANGES.includes(Number(localStorage.getItem('
                            ? Number(localStorage.getItem('ms_ws_wr_cond_h')) : 12;   // Cond chart range (first visit 12 h)
 // Half width (from 30 Oct 2026): the ½ button makes the chart views half as wide, leaving
 // more of the map (and the ATC style) free; their range then goes up to 12 h (3 → 6 → 12 h)
+// which flights the ACI / WS / EDR charts show (from 2026-12-19): all, landings only, departures only
+const WR_PHASES = ['all', 'app', 'dep'], WR_PHASE_TXT = { all: 'All', app: 'App', dep: 'Dep' };
+let wrPhase              = (() => { try { const v = localStorage.getItem('ms_ws_wr_phase'); return WR_PHASES.includes(v) ? v : 'all'; } catch (_) { return 'all'; } })();
 let wrHalf               = (() => { try { return localStorage.getItem('ms_ws_wr_half') === '1'; } catch (_) { return false; } })();
 const wrRanges           = () => (wrHalf ? WR_COND_RANGES.filter(h => h <= 12) : WR_COND_RANGES);
 // A chosen UTC day in the chart views (from 2026-11-03): '' = live (the rolling range), else
@@ -3202,7 +3205,9 @@ function drawCondChart() {
     return;
   }
   wrHistDots = WsCondChart.draw(canvas.getContext('2d'), canvas.width, canvas.height, readout, {
-    aph: wrAphEntries, cond: wrCondEntries, dep: wrDepEntries, ga: wrDate ? wrDateGa : wrGaEvents,
+    // App: no departures; Dep: no landings — and no go-arounds, which belong to the approaches
+    aph: wrPhase === 'dep' ? [] : wrAphEntries, cond: wrPhase === 'dep' ? [] : wrCondEntries,
+    dep: wrPhase === 'app' ? [] : wrDepEntries, ga: wrPhase === 'dep' ? [] : (wrDate ? wrDateGa : wrGaEvents),
     met: wrWxRep ? wrWxRep.metars : [], rep: wrWxRep ? wrWxRep.reports : [],
     // the views (from 2026-10-30): ACI = ACI + EDR, WS = windshear only, EDR = EDR + windshear
     hours: wrHours(), parts: WR_PARTS[wrView] || ['aci'], fetchedMs: wrCondFetchedMs, labelR: WR_HALF_ROOM, ...wrDayOpts() });
@@ -3220,6 +3225,13 @@ function _syncWrViewBtns() {
   if (rangeBtn) {
     rangeBtn.style.display = chart && !wrDate ? '' : 'none';
     rangeBtn.textContent   = wrRangeLabel(wrCondHours);
+  }
+  // All / App / Dep (from 2026-12-19): in the views that draw single flights (ACI, WS, EDR)
+  const phBtn = document.getElementById('ws-wr-phase-btn');
+  if (phBtn) {
+    phBtn.style.display = wrView === 'cond' || wrView === 'ws' || wrView === 'edr' ? '' : 'none';
+    phBtn.textContent   = WR_PHASE_TXT[wrPhase];
+    phBtn.classList.toggle('active', wrPhase !== 'all');
   }
   // the date controls (from 2026-11-03): in the chart views; Live only with a day chosen
   const dWrap = document.getElementById('ws-wr-date-wrap'), liveBtn = document.getElementById('ws-wr-live-btn');
@@ -3290,6 +3302,15 @@ if (_wrRangeBtn) {
     _syncWrViewBtns();
     drawWindrose();
     fetchCondData();          // the request window follows the range
+  });
+}
+const _wrPhaseBtn = document.getElementById('ws-wr-phase-btn');
+if (_wrPhaseBtn) {
+  _wrPhaseBtn.addEventListener('click', () => {
+    wrPhase = WR_PHASES[(WR_PHASES.indexOf(wrPhase) + 1) % WR_PHASES.length];
+    try { localStorage.setItem('ms_ws_wr_phase', wrPhase); } catch (_) { /* private mode */ }
+    _syncWrViewBtns();
+    drawWindrose();           // the data are the same — only what is drawn changes
   });
 }
 // » (½ until 2026-11-01): the chart views half as wide (up to 12 h); « again: full width

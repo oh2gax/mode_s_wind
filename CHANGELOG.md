@@ -7,7 +7,13 @@ notes of the latest versions are in `doc/whats_new.md` (the **What's new** windo
 
 ---
 
-## v.19122026 — 2026-12-19 (Phone app: the new icon now reaches an app that is already installed)
+## v.19122026 — 2026-12-19 (Phone app: the new icon now reaches an app that is already installed; Windshear charts: landings, departures or both)
+
+### Windshear charts: All / App / Dep (`static/js/windshear.js`, `web/templates/windshear.html`)
+
+- **The ACI, WS and EDR chart views can show only the landings or only the departures.** A button after the range button steps **All** → **App** → **Dep**; it is highlighted while not All and remembered in the browser (`ms_ws_wr_phase`). App leaves out the departures' rings and hollow diamonds; Dep leaves out the landings' dots, stems and filled diamonds and the go-around triangles (they belong to the approaches), so the ACI part — computed for landings only — is then empty. The read-out's counts and the EDR median follow what is drawn; the METAR and pilot-report marks stay. No request changes: the same data, filtered when drawn. The ST and BL views, which combine the flights, do not have the button.
+- Tested in a browser with 15 real landings, 8 real departures and three go-arounds: in each of the three views All / App / Dep draw landings and departures as 30 / 8, 30 / 0, 0 / 8 (ACI), 38 / 8, 38 / 0, 0 / 8 (WS) and 53 / 16, 53 / 0, 0 / 16 (EDR) hover marks, the go-arounds 3, 3, 0; the choice kept over a reload; the button hidden in ST and BL; full and half width; no page errors.
+- **Documentation**: README; `doc/Windshear_User_Guide.pdf` **2.55** (36 pages), `doc/guides.md`.
 
 ### Phone app: the icon addresses change with the picture (`web/app.py`, `web/templates/app.html`)
 
@@ -15,6 +21,7 @@ notes of the latest versions are in `doc/whats_new.md` (the **What's new** windo
 - **Each icon address now ends in `?v=` and the first eight digits of the file's MD5** (`_icon_url()`; the manifest's two icons, and the page's `rel=icon` and `apple-touch-icon` links through the template global `icon_url`). The address therefore changes exactly when a picture does — now, and at any later change of an icon, without anyone having to remember a version number; the value is recomputed when a file's modification time changes, so no restart is needed after replacing an icon. The icons are still served without a login (the rule goes by the file name, not the query). A missing file gives the plain address.
 - **What a phone does with it** (Android, Chrome): the manifest's icons have changed, so Chrome sees an update the next time the app is opened; a change as large as this one is offered to the user for approval rather than applied silently, and the new icon and opening screen appear after that, once the app has been closed. Removing the app from the Home Screen and adding it again shows the new icon at once. An iPhone still needs remove-and-add.
 - Tested on the test server: the manifest and the icon with its `?v=` address answer without a login (200; another static file 401), the page's two links carry the value, replacing a file changes the value without a restart, a missing file falls back to the plain address. Not yet seen on a phone.
+- **Seen on the phone the same evening**: Chrome did not offer the change by itself; removing the app and adding it again showed the new icon.
 - **Documentation**: README (Add to Home Screen, the API row, the file list); yesterday's sentence on Android below is marked as corrected.
 
 ## v.18122026 — 2026-12-18 (Windshear page, evening: head / tailwind on the finals — the Wind button beside EDR; the alert log's range 3 / 6 / 12 / 24 h, 12 h by default; a click on an aircraft's square selects it; late evening: the registration in the chart hovers; Wind HW and the EDR lines together; the wind band in the phone app; the badge as the phone app's icon. Earlier: a click on a flight strip no longer puts the extended label on the map; the go-around line's hover shows the registration)
