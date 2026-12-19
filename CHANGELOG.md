@@ -7,13 +7,18 @@ notes of the latest versions are in `doc/whats_new.md` (the **What's new** windo
 
 ---
 
-## v.19122026 — 2026-12-19 (Phone app: the new icon now reaches an app that is already installed; Windshear charts: landings, departures or both)
+## v.19122026 — 2026-12-19 (Phone app: the new icon now reaches an app that is already installed; Windshear charts: landings, departures or both — also in the phone app)
 
 ### Windshear charts: All / App / Dep (`static/js/windshear.js`, `web/templates/windshear.html`)
 
 - **The ACI, WS and EDR chart views can show only the landings or only the departures.** A button after the range button steps **All** → **App** → **Dep**; it is highlighted while not All and remembered in the browser (`ms_ws_wr_phase`). App leaves out the departures' rings and hollow diamonds; Dep leaves out the landings' dots, stems and filled diamonds and the go-around triangles (they belong to the approaches), so the ACI part — computed for landings only — is then empty. The read-out's counts and the EDR median follow what is drawn; the METAR and pilot-report marks stay. No request changes: the same data, filtered when drawn. The ST and BL views, which combine the flights, do not have the button.
 - Tested in a browser with 15 real landings, 8 real departures and three go-arounds: in each of the three views All / App / Dep draw landings and departures as 30 / 8, 30 / 0, 0 / 8 (ACI), 38 / 8, 38 / 0, 0 / 8 (WS) and 53 / 16, 53 / 0, 0 / 16 (EDR) hover marks, the go-arounds 3, 3, 0; the choice kept over a reload; the button hidden in ST and BL; full and half width; no page errors.
 - **Documentation**: README; `doc/Windshear_User_Guide.pdf` **2.55** (36 pages), `doc/guides.md`.
+
+### Phone app: Flights — All / Landings / Departures (`static/js/app.js`, `web/templates/app.html`)
+
+- **The phone's *EDR · WS · ACI · ST* view has the same choice as the Windshear page's All / App / Dep**: an option **Flights** — All (default) / Landings / Departures, remembered (`ms_app_aci_phase`). It applies to the chart and to the list of flights under it, whose heading then reads *15 landings* or *8 departures* instead of *23 flights (15 landings · 8 departures)*. With Departures the go-arounds are left out too. The option is shown in the views that have departures — ACI + windshear, ACI + EDR + WS, EDR + WS — and hidden in ACI only (landings anyway), Space–time and the boundary layer. The small chart under the ILS profile is not changed. The options' note describes it; the Mobile guide still waits for its rebuild.
+- Tested in a phone-sized browser with 15 real landings and 8 real departures: All 23 flights, Landings 15 (no ↑ card), Departures 8 (no ↓ card) with the read-out *0 ldg, 8 dep* and no go-around; the same in the three views; hidden in ACI only, Space–time and BL; kept over a reload; no page errors.
 
 ### Phone app: the icon addresses change with the picture (`web/app.py`, `web/templates/app.html`)
 

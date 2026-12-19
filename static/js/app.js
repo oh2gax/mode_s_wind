@@ -501,7 +501,11 @@
               aph: [], dep: [], ga: [], st: null, wx: null, fetched: 0, dots: [], all: false, cell: null,
               bl2: lsGet('ms_app_aci_bl2', 'off'), dots2: [],
               // the Kivenlahti mast on the BL wind / temp charts (from 2026-11-01 night; Off by default)
-              blmast: lsGet('ms_app_aci_blmast', 'off'), mast: null };
+              blmast: lsGet('ms_app_aci_blmast', 'off'), mast: null,
+              // which flights the ACI / WS / EDR charts and the list under them show (from 2026-12-19,
+              // as the Windshear page's All / App / Dep): all (default), app = landings, dep = departures
+              phase: lsGet('ms_app_aci_phase', 'all') };
+  if (!['all', 'app', 'dep'].includes(A.phase)) A.phase = 'all';
   if (![3, 6, 12, 24].includes(A.hours)) A.hours = 6;
   if (!['ws', 'cond', 'st', 'edr', 'ew', 'bl', 'blt', 'blh', 'bld', 'bls'].includes(A.mode)) A.mode = 'ws';
   if (!['off', 'bl', 'blt', 'blh', 'bld', 'bls'].includes(A.bl2)) A.bl2 = 'off';
@@ -514,6 +518,13 @@
   // ACI / windshear / EDR charts (A.bl2: off or one of the BL fields), on the same time axis
   const hasWs = () => A.mode === 'ws' || A.mode === 'edr' || A.mode === 'ew';
   const hasEdr = () => A.mode === 'edr' || A.mode === 'ew';
+  // the flights drawn and listed: the Flights option counts in the views that have departures
+  // (ACI only is landings anyway); Departures also leaves the go-arounds out — they belong to the approaches
+  const aciOnly = () => hasWs() && A.phase !== 'all' ? A.phase : null;
+  const aphShown = () => aciOnly() === 'dep' ? [] : A.aph;
+  const depShown = () => aciOnly() === 'app' ? [] : A.dep;
+  const gaShown = () => aciOnly() === 'dep' ? [] : A.ga;
+  const phaseShow = () => { $('app-aci-phase').closest('.app-field').hidden = !hasWs(); };
   const bl2On = () => A.bl2 !== 'off' && (A.mode === 'ws' || A.mode === 'cond' || A.mode === 'edr' || A.mode === 'ew');
   const bl2Fl = () => bl2On() && (A.bl2 === 'blh' || A.bl2 === 'bld' || A.bl2 === 'bls');
   const bl2Field = () => A.bl2 === 'blt' ? 'temp' : A.bl2 === 'bl' ? 'wind' : A.bl2;
@@ -526,6 +537,9 @@
   $('app-aci-pick').textContent = pickHint();
   $('app-aci-bl2').value = A.bl2;
   $('app-aci-blmast').value = A.blmast;
+  $('app-aci-phase').value = A.phase;
+  phaseShow();
+  $('app-aci-phase').addEventListener('change', e => { A.phase = e.target.value; lsSet('ms_app_aci_phase', A.phase); A.all = false; drawAci(); });
   $('app-aci-blmast').addEventListener('change', e => { A.blmast = e.target.value; lsSet('ms_app_aci_blmast', A.blmast); loadAci(); });
   const aciMastOn = () => A.blmast === 'on' && ((isBl() && !isBlFl()) || (bl2On() && !bl2Fl()));
   $('app-aci-blpick').textContent = bl2Hint();
@@ -539,7 +553,7 @@
   $('app-aci-ws').addEventListener('change', e => {
     A.mode = e.target.value; lsSet('ms_app_aci_mode', A.mode); A.all = false; A.cell = null;
     $('app-aci-pick').textContent = pickHint();
-    bl2Show();
+    bl2Show(); phaseShow();
     loadAci(); });
   const WS_COL = { adv: '#3b82f6', wsa: '#d97706', mba: '#ef4444' };
   const ACI_COL_D = ['#34d399', '#a3e635', '#facc15', '#fb923c', '#f87171'];
@@ -579,7 +593,7 @@
     A.dots = A.mode === 'st'
       ? WsCondChart.drawSpaceTime(ctx, W, H, $('app-aci-readout'), { st: A.st, hours: A.hours, fetchedMs: A.st ? A.fetched : 0 })
       : WsCondChart.draw(ctx, W, H, $('app-aci-readout'), {
-          aph: A.aph, dep: A.dep, ga: A.ga, hours: A.hours, parts: A.mode === 'ew' ? ['edr', 'ws'] : null, withWs: hasWs(), withEdr: hasEdr(), selMs: A.selMs, fetchedMs: A.fetched, nowMs,
+          aph: aphShown(), dep: depShown(), ga: gaShown(), hours: A.hours, parts: A.mode === 'ew' ? ['edr', 'ws'] : null, withWs: hasWs(), withEdr: hasEdr(), selMs: A.selMs, fetchedMs: A.fetched, nowMs,
           met: A.wx ? A.wx.metars : [], rep: A.wx ? A.wx.reports : [] });
     drawAciList();
   }
@@ -603,9 +617,9 @@
         return { ts: f.ts, dep: f.ph === 'dep', cs: f.cs, type: f.type, rwy: f.rwy, lvl: f.lvl, d };
       });
     }
-    const out = A.aph.map(e => ({ ts: e.ts, dep: false, cs: e.callsign || e.icao, type: e.aircraft_type, rwy: e.runway,
+    const out = aphShown().map(e => ({ ts: e.ts, dep: false, cs: e.callsign || e.icao, type: e.aircraft_type, rwy: e.runway,
       aci: e.cond && e.cond.idx != null ? e.cond.idx : null, lvl: e.shear && e.shear.lvl, e }));
-    if (hasWs()) for (const e of A.dep) {
+    if (hasWs()) for (const e of depShown()) {
       out.push({ ts: e.ts, dep: true, cs: e.callsign || e.icao, type: e.aircraft_type, rwy: e.shear && e.shear.rwy, aci: null, lvl: e.shear && e.shear.lvl, e });
     }
     return out;
@@ -628,12 +642,13 @@
     }
     const fl = aciFlights().sort((a, b) => b.ts - a.ts);
     const nDep = fl.filter(f => f.dep).length, nArr = fl.length - nDep;
-    const noun = both ? `flight${fl.length === 1 ? '' : 's'}` : `landing${fl.length === 1 ? '' : 's'}`;
-    const split = both ? ` (${nArr} landing${nArr === 1 ? '' : 's'} · ${nDep} departure${nDep === 1 ? '' : 's'})` : '';
+    const only = aciOnly(), pl = fl.length === 1 ? '' : 's';
+    const noun = only === 'dep' ? 'departure' + pl : only === 'app' || !both ? 'landing' + pl : 'flight' + pl;
+    const split = both && !only ? ` (${nArr} landing${nArr === 1 ? '' : 's'} · ${nDep} departure${nDep === 1 ? '' : 's'})` : '';
     const cut = !A.all && fl.length > ACI_LIST_N;
     const hd = fl.length
       ? `${cut ? `Latest ${ACI_LIST_N} of ` : ''}${fl.length} ${noun}${split} · last ${rangeTxt(A.hours)}`
-      : `No ${both ? 'flights' : 'landings'} in the last ${rangeTxt(A.hours)}`;
+      : `No ${only === 'dep' ? 'departures' : only === 'app' || !both ? 'landings' : 'flights'} in the last ${rangeTxt(A.hours)}`;
     // the flights as the History view's cards (from 2026-11-01; before a table): time,
     // ↓ landing / ↑ departure, callsign, type, runway and the chips ACI, windshear level,
     // EDR and GA (histChips) — the Space–time list keeps its table (band changes)

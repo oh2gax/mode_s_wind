@@ -6,6 +6,7 @@ development (v.DDMMYYYY). The full technical history is in CHANGELOG.md.
 ## v.19122026 — Phone app: the new icon for an app that is already installed; Windshear charts: landings, departures or both
 
 - **Windshear charts: All / App / Dep** — in the ACI, WS and EDR chart views a new button after the range button shows all flights, only the landings (*App*) or only the departures (*Dep*). The choice is remembered. (Windshear guide 2.55.)
+- **Phone app: the same choice** — in the *EDR · WS · ACI · ST* view the new option *Flights* (All / Landings / Departures) applies to the chart and to the list of flights under it.
 - **The badge icon now reaches an installed app.** Yesterday's new icon did not appear on a phone that already had the app: Chrome does not fetch an icon again from an address it already knows. The icon addresses now change with the picture. To get it, remove the app from the Home Screen and add it again (*Add to Home Screen*), on Android and on an iPhone alike.
 
 ## v.18122026 — Windshear page: head / tailwind on the approach lines; a time range for the alert log; select an aircraft from the map
