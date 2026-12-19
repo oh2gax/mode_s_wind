@@ -525,6 +525,12 @@
   const depShown = () => aciOnly() === 'app' ? [] : A.dep;
   const gaShown = () => aciOnly() === 'dep' ? [] : A.ga;
   const phaseShow = () => { $('app-aci-phase').closest('.app-field').hidden = !hasWs(); };
+  // the line under the view's name counts what is shown: the departures with Flights: Departures
+  const aciSub = () => {
+    if (!A.fetched) return;
+    const dep = aciOnly() === 'dep', n = dep ? A.dep.length : A.aph.length;
+    $('app-sub').textContent = `last ${A.hours === 24 ? '24 h' : A.hours + ' h'} \u00b7 ${n} ${dep ? 'departure' : 'landing'}${n === 1 ? '' : 's'} \u00b7 updated ${new Date(A.fetched).toISOString().slice(11, 16)} UTC`;
+  };
   const bl2On = () => A.bl2 !== 'off' && (A.mode === 'ws' || A.mode === 'cond' || A.mode === 'edr' || A.mode === 'ew');
   const bl2Fl = () => bl2On() && (A.bl2 === 'blh' || A.bl2 === 'bld' || A.bl2 === 'bls');
   const bl2Field = () => A.bl2 === 'blt' ? 'temp' : A.bl2 === 'bl' ? 'wind' : A.bl2;
@@ -539,7 +545,7 @@
   $('app-aci-blmast').value = A.blmast;
   $('app-aci-phase').value = A.phase;
   phaseShow();
-  $('app-aci-phase').addEventListener('change', e => { A.phase = e.target.value; lsSet('ms_app_aci_phase', A.phase); A.all = false; drawAci(); });
+  $('app-aci-phase').addEventListener('change', e => { A.phase = e.target.value; lsSet('ms_app_aci_phase', A.phase); A.all = false; aciSub(); drawAci(); });
   $('app-aci-blmast').addEventListener('change', e => { A.blmast = e.target.value; lsSet('ms_app_aci_blmast', A.blmast); loadAci(); });
   const aciMastOn = () => A.blmast === 'on' && ((isBl() && !isBlFl()) || (bl2On() && !bl2Fl()));
   $('app-aci-blpick').textContent = bl2Hint();
@@ -725,7 +731,7 @@
       A.dep = Array.isArray(dep) ? dep : [];
       A.ga = st && !Array.isArray(st) ? st.ga_events || [] : [];
       A.fetched = Date.now();
-      $('app-sub').textContent = `last ${A.hours === 24 ? '24 h' : A.hours + ' h'} · ${A.aph.length} landings · updated ${new Date().toISOString().slice(11, 16)} UTC`;
+      aciSub();
     } catch (_) { $('app-sub').textContent = 'Could not load the landings.'; }
     drawAci();
   }
@@ -1433,7 +1439,8 @@
     }
     return best || { o: rw.thr, brg: out, d0: 0 };
   }
-  const fwKt = v => `${v > 0 ? '+' : v < 0 ? '\u2212' : ''}${Math.abs(Math.round(v))}`;
+  // the sign goes by the rounded value: 0.3 kt is "0", not "+0"
+  const fwKt = v => { const r = Math.round(v); return `${r > 0 ? '+' : r < 0 ? '\u2212' : ''}${Math.abs(r)}`; };
   // the band (drawn before the EDR lines, so under them) and the line under the map
   function drawFinWind(halo) {
     const kind = fwKind(), tw = kind === 'tw', under = kind !== 'hw', light = isLight();

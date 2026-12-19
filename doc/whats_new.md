@@ -3,13 +3,15 @@
 Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY). The full technical history is in CHANGELOG.md.
 
-## v.19122026 — Phone app: the new icon for an app that is already installed; Windshear charts: landings, departures or both; Mobile guide 1.93
+## v.19122026 — Phone app: the new icon for an app that is already installed; Windshear charts: landings, departures or both; Mobile guide 1.94
 
 - **Windshear charts: All / App / Dep** — in the ACI, WS and EDR chart views a new button after the range button shows all flights, only the landings (*App*) or only the departures (*Dep*). The choice is remembered. (Windshear guide 2.55.)
 - **Phone app: the same choice** — in the *EDR · WS · ACI · ST* view the new option *Flights* (All / Landings / Departures) applies to the chart and to the list of flights under it.
 - **The badge icon now reaches an installed app.** Yesterday's new icon did not appear on a phone that already had the app: Chrome does not fetch an icon again from an address it already knows. The icon addresses now change with the picture. To get it, remove the app from the Home Screen and add it again (*Add to Home Screen*), on Android and on an iPhone alike.
-- **Mobile guide 1.93** (User guides) — describes the phone's new options with pictures: *Wind on the finals* in the ILS approach view and *Flights* in the *EDR · WS · ACI · ST* view; also the registration in the read-out of a tapped flight, and the new icon.
-- **Windshear guide 2.56** (User guides) — the picture of the Wind button now also shows the grey and violet band, from this evening's landings on 04L and 04R.
+- **Wind on the finals: 0 instead of +0** — a median headwind that rounds to zero is now written *0* beside the final and in the summary, on the Windshear page and in the phone app. Until now a value such as 0.3 kt read *+0*.
+- **Phone app: the top line follows *Flights: Departures*** — in the *EDR · WS · ACI · ST* view the line under the view's name now reads, for example, *last 3 h · 8 departures* when only the departures are shown. It used to give the number of landings whatever was chosen.
+- **Mobile guide 1.94** (User guides) — describes the phone's new options with pictures: *Wind on the finals* in the ILS approach view and *Flights* in the *EDR · WS · ACI · ST* view; also the registration in the read-out of a tapped flight, and the new icon.
+- **Windshear guide 2.57** (User guides) — the picture of the Wind button now also shows the grey and violet band, from this evening's landings on 04L and 04R.
 
 ## v.18122026 — Windshear page: head / tailwind on the approach lines; a time range for the alert log; select an aircraft from the map
 

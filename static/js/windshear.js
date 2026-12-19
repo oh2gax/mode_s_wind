@@ -2073,7 +2073,8 @@ async function wsLoadFw(force) {
   } catch (_) { /* keep the last one */ }
   wsDrawEdr();
 }
-const _fwKt = v => `${v > 0 ? '+' : v < 0 ? '\u2212' : ''}${Math.abs(Math.round(v))}`;
+// the sign goes by the rounded value: 0.3 kt is "0", not "+0"
+const _fwKt = v => { const r = Math.round(v); return `${r > 0 ? '+' : r < 0 ? '\u2212' : ''}${Math.abs(r)}`; };
 function wsDrawFw() {
   wsFwLayer.clearLayers();
   const btn = document.getElementById('ws-fw-btn');

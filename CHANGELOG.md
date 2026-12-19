@@ -7,7 +7,14 @@ notes of the latest versions are in `doc/whats_new.md` (the **What's new** windo
 
 ---
 
-## v.19122026 — 2026-12-19 (Phone app: the new icon now reaches an app that is already installed; Windshear charts: landings, departures or both — also in the phone app; evening: Mobile guide 1.93, Windshear guide 2.56)
+## v.19122026 — 2026-12-19 (Phone app: the new icon now reaches an app that is already installed; Windshear charts: landings, departures or both — also in the phone app; evening: Mobile guide 1.93, Windshear guide 2.56; late evening: 0 instead of +0 on the finals, the phone's top line with Flights: Departures, guides 1.94 and 2.57)
+
+### Wind on the finals: a value that rounds to zero is written 0; phone app: the top line follows Flights: Departures (late evening; `static/js/windshear.js`, `static/js/app.js`)
+
+- **Fix: `+0` beside a final.** The value labels and the summary line took their sign from the unrounded median, so 0.3 kt was written *+0* (seen on the live page this evening: 04L, *+0 kt at 1000 ft*). The sign now goes by the rounded value: *0*, on the Windshear page (`_fwKt()`) and in the phone app (`fwKt()`). Colours are unchanged — they go by the unrounded value as before.
+- **Phone app, *EDR · WS · ACI · ST*: the line under the view's name counts what is shown.** With *Flights: Departures* it read *last 3 h · 15 landings* above a chart and a list of departures. It now reads *last 3 h · 8 departures* (`aciSub()`), changes at once when the option is changed. With All and Landings, and in the views where the option does not apply, it gives the landings as before. One flight is now *1 landing* / *1 departure*.
+- Tested in a browser on the test server with 15 real landings and 8 real departures. The label: the page's own request to `/api/windshear/final-wind`, with the server's answer changed only in the medians of three bands (0.3, −0.4 and 0.6 kt) — labels *0*, *0*, *+1* and the same in the summary, on the Windshear page and on the phone; with the unchanged answer *+3*, *−4*, *−13* as before. The top line: All and Landings *15 landings*, Departures *8 departures* in ACI + windshear, ACI + EDR + WS and EDR + WS, *15 landings* in ACI only, Space–time and BL wind; follows the range (6 h) and survives a reload. No page errors.
+- **Documentation**: README; `doc/Mobile_User_Guide.pdf` **1.94** (73 pages — the two changes in the text, and the three screens of the Flights figure taken again, so that the Departures screen shows the new top line); `doc/Windshear_User_Guide.pdf` **2.57** (36 pages — one sentence: the lower picture of the Wind figure, taken before the change, still shows *+0*); `doc/guides.md`.
 
 ### Documentation: Mobile guide 1.93, Windshear guide 2.56 (evening; `doc/Mobile_User_Guide.pdf`, `doc/Windshear_User_Guide.pdf`, `doc/guides.md`)
 
