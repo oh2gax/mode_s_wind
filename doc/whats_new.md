@@ -3,6 +3,12 @@
 Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY). The full technical history is in CHANGELOG.md.
 
+## v.21122026 — Phone app, ILS approach: hidden departures are hidden in the charts too; the crosswind beside the wind values on the finals
+
+- **One *Departures* option for the whole ILS approach view.** With departures hidden (the default) the chart under the view still showed them. Now *Hidden* means hidden everywhere in the view: the chart under the view (WS + EDR or WS + ACI) shows the landings only, and so do the flight-by-flight boundary-layer charts under it (BL headwind, BL Δ headwind, BL shear). With *Shown* the departures are back in all of them, as on the map. The option is now called *Departures* (it was *Departures on the map*); your saved choice is kept.
+- **Crosswind beside the wind on the finals.** The values beside the finals can now carry the crosswind as well: *+3 · 15R* is 3 kt of headwind and 15 kt from the right of an aircraft on final (*L* = from the left). It is the median crosswind of the same landings at the same height. In the phone app: the new option *Crosswind value* (Off / On) under *Wind on the finals* in the ILS approach options. On the Windshear page: the new **XW** button after the Wind button. Off by default in both; the summary under the map, or in the box, gets the same values. The colours of the band do not change.
+- **Mobile guide 1.96** and **Windshear guide 2.58** (User guides) — describe the *Departures* option and the crosswind values, with pictures.
+
 ## v.19122026 — Phone app: the new icon for an app that is already installed; Windshear charts: landings, departures or both; Mobile guide 1.94
 
 - **Windshear charts: All / App / Dep** — in the ACI, WS and EDR chart views a new button after the range button shows all flights, only the landings (*App*) or only the departures (*Dep*). The choice is remembered. (Windshear guide 2.55.)

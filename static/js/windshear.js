@@ -2021,6 +2021,11 @@ const WS_FW_TXT_S = { off: 'Wind', hw: 'HW', tw: 'TW' };     // on a window up t
 const wsFwNarrow = window.matchMedia ? window.matchMedia('(max-width: 1400px)') : { matches: false };
 let wsFwMode = (() => { try { const v = localStorage.getItem('ms_ws_finwind'); return WS_FW_MODES.includes(v) ? v : 'off'; } catch (_) { return 'off'; } })();
 const WF = { data: null, at: 0, min: 0, geo: null, geoTried: false };
+// XW button (from 21 Dec 2026; ms_ws_finwind_xw, default off): the median crosswind of the same landings
+// after each value, beside the band and in the box — "13R" = 13 kt from the right of an aircraft on final
+let wsFwXw = (() => { try { return localStorage.getItem('ms_ws_finwind_xw') === '1'; } catch (_) { return false; } })();
+const _fwXw = v => { const r = Math.round(v); return r ? `${Math.abs(r)}${r > 0 ? 'R' : 'L'}` : '0'; };
+const _fwXwOn = b => wsFwXw && b.xw != null;        // an older server sends no xw
 const wsFwMin = () => wsEdrMin || 30;
 map.createPane('wsFwPane').style.zIndex = 415;             // over the finals, under the EDR lines (420)
 map.getPane('wsFwPane').style.pointerEvents = 'none';
@@ -2079,6 +2084,8 @@ function wsDrawFw() {
   wsFwLayer.clearLayers();
   const btn = document.getElementById('ws-fw-btn');
   if (btn) { btn.textContent = (wsFwNarrow.matches ? WS_FW_TXT_S : WS_FW_TXT)[wsFwMode]; btn.classList.toggle('active', wsFwMode !== 'off'); }
+  const xbtn = document.getElementById('ws-fwx-btn');
+  if (xbtn) { xbtn.disabled = wsFwMode === 'off'; xbtn.classList.toggle('active', wsFwXw && wsFwMode !== 'off'); }
   if (wsFwMode === 'off' || !WF.data || WF.min !== wsFwMin()) return;
   const kind = wsFwKind(), tw = kind === 'tw', under = kind !== 'hw', light = wsMapLight();
   const halo = wsIsAtc() ? AtcDisplay.pal().bg : light ? '#ffffff' : '#0b1220';
@@ -2087,10 +2094,15 @@ function wsDrawFw() {
     const ln = wsFwLine(rw), at = d => _fwDest(ln.o, ln.brg, d - ln.d0);
     // the labels stand on the outer side of a pair of parallel finals
     const side = (rw.hdg + (/L$/.test(rw.rwy) ? -90 : 90) + 360) % 360;
+    // with the crosswind the label is wider: it is hung by its near edge, so that it grows away from the band
+    const sx = Math.sin(side * Math.PI / 180), edge = Math.abs(sx) < 0.35 ? 'c' : sx > 0 ? 'e' : 'w';
     const lbl = (b, col) => L.marker(_fwDest(at((b.d[0] + b.d[1]) / 2), side, 0.45), {
       pane: 'wsFwPane', interactive: false, keyboard: false,
-      icon: L.divIcon({ className: 'ws-fw-lbl', iconSize: [34, 14], iconAnchor: [17, 7],
-        html: `<span style="color:${ink};border-color:${col}">${_fwKt(b.hw)}</span>` }),
+      icon: _fwXwOn(b)
+        ? L.divIcon({ className: `ws-fw-lbl ws-fw-lbl-x ws-fw-lbl-${edge}`, iconSize: [70, 14], iconAnchor: [edge === 'e' ? 0 : edge === 'w' ? 70 : 35, 7],
+            html: `<span style="color:${ink};border-color:${col}">${_fwKt(b.hw)} \u00b7 ${_fwXw(b.xw)}</span>` })
+        : L.divIcon({ className: 'ws-fw-lbl', iconSize: [34, 14], iconAnchor: [17, 7],
+            html: `<span style="color:${ink};border-color:${col}">${_fwKt(b.hw)}</span>` }),
     }).addTo(wsFwLayer);
     let worst = null;
     for (const b of rw.bands) {
@@ -2117,13 +2129,15 @@ function wsFwHtml() {
   const key = (kind === 'tw' ? twKey
              : kind === 'hwu' ? [sw(8, 'headwind > 5 kt'), sw(0, '\u00b15 kt'), ...twKey]
              : [sw(8, 'headwind > 5 kt'), sw(0, '\u00b15 kt'), sw(-8, 'tailwind > 5 kt')]).join(' ');
-  let h = `<div class="ws-fw-head"><b>${wsFwMode === 'tw' ? 'Tailwind' : 'Headwind'} on final, last ${per}</b> ${key}</div>`;
   const R = WF.data && WF.min === mins ? (WF.data.rwys || []) : null;
+  const xwKey = R && R.some(rw => rw.bands.some(_fwXwOn));      // not with an older server that sends no crosswind
+  let h = `<div class="ws-fw-head"><b>${wsFwMode === 'tw' ? 'Tailwind' : 'Headwind'} on final, last ${per}</b> ${key}` +
+    `${xwKey ? ' <span class="ws-fw-note">\u00b7 crosswind: R from the right, L from the left</span>' : ''}</div>`;
   if (!R) return h + '<div>Loading\u2026</div>';
   if (!R.length) return h + `<div>No landings with wind in the last ${per}</div>`;
   for (const rw of R.slice(0, 3)) {
     const at = rw.bands.filter(b => b.ft === 1000 || b.ft === 2000 || b.ft === 3000)
-      .map((b, i) => `<b style="color:${wsFwCol(b.hw, vcol)}">${_fwKt(b.hw)}</b>${i ? '' : ' kt'} at ${b.ft} ft`).join(', ');
+      .map((b, i) => `<b style="color:${wsFwCol(b.hw, vcol)}">${_fwKt(b.hw)}</b>${i ? '' : ' kt'}${_fwXwOn(b) ? ` \u00b7 ${_fwXw(b.xw)}` : ''} at ${b.ft} ft`).join(', ');
     const m = rw.min && rw.min.hw < 0
       ? ` \u00b7 strongest tailwind <b style="color:${wsFwCol(rw.min.hw, vcol)}">${Math.abs(Math.round(rw.min.hw))} kt</b> at ${rw.min.ft} ft (${_wsEsc(rw.min.cs || '')} ${_hms(rw.min.ts).slice(0, 5)})`
       : ' \u00b7 no tailwind';
@@ -2139,6 +2153,12 @@ function wsFwHtml() {
     try { localStorage.setItem('ms_ws_finwind', wsFwMode); } catch (_) {}
     wsDrawEdr();
     wsLoadFw(true);
+  });
+  const xbtn = document.getElementById('ws-fwx-btn');
+  if (xbtn) xbtn.addEventListener('click', () => {
+    wsFwXw = !wsFwXw;
+    try { localStorage.setItem('ms_ws_finwind_xw', wsFwXw ? '1' : '0'); } catch (_) {}
+    wsDrawEdr();                           // the band's labels and the box
   });
   if (wsFwNarrow.addEventListener) wsFwNarrow.addEventListener('change', () => wsDrawFw());
   wsDrawFw();                              // the button's text and state at once

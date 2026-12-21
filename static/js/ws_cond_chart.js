@@ -842,7 +842,9 @@ const WsCondChart = (() => {
   function _drawFlights(ctx, d, geo, dots, CT, light) {
     const { L, T, PW, PH, xOf, yOf, t0, nowMs, field } = geo;
     const all = (d.fl || []).filter(f => f && f.v && f.lo != null);
-    const rows = all.filter(f => f.t * 1000 >= t0 - FL_HOLD * 1000 && f.t * 1000 <= nowMs);
+    // d.flNoDep (the phone's ILS view with Departures: Hidden, from 2026-12-21): the departures' columns are
+    // not drawn; they stay in `all`, so a landing's reference (the flights of the previous 45 min) is the same
+    const rows = all.filter(f => f.t * 1000 >= t0 - FL_HOLD * 1000 && f.t * 1000 <= nowMs && !(d.flNoDep && f.k === 'd'));
     const LV = { adv: '#3b82f6', wsa: '#d97706', mba: '#ef4444' };
     const DIRC = { '04': '#38bdf8', '05': '#38bdf8', '15': '#f59e0b', '14': '#f59e0b', '16': '#f59e0b', '22': '#2dd4bf', '23': '#2dd4bf', '33': '#f472b6', '34': '#f472b6', '32': '#f472b6' };
     const rwDir = f => (f.rw && /^\d\d/.test(f.rw) ? f.rw.slice(0, 2) : f.h != null ? String(Math.round(f.h / 10) % 36 || 36).padStart(2, '0') : '?');
@@ -1141,7 +1143,7 @@ const WsCondChart = (() => {
         : field === 'bld'
         ? `vs. the previous 45 min ${sw(_chgFill(-12))}−12 ${sw(_chgFill(-6))}−6 ±2 ${sw(_chgFill(6))}+6 ${sw(_chgFill(12))}+12 kt`
         : `shear ${sw(_shFill(-3))}−3 ${sw(_shFill(-1.5))}−1.5 ±0.7 ${sw(_shFill(1.5))}+1.5 ${sw(_shFill(3))}+3 kt / 100 ft`;
-      const second = isFl ? `${d.rangeLabel || wrRangeLabel(hours)}: ${flN.nA} landings · ${flN.nD} departures · jet ${nj} h · inversion ${ni} h`
+      const second = isFl ? `${d.rangeLabel || wrRangeLabel(hours)}: ${flN.nA} landings${d.flNoDep ? '' : ` · ${flN.nD} departures`} · jet ${nj} h · inversion ${ni} h`
                           : `${d.rangeLabel || wrRangeLabel(hours)}: jet ${nj} h · inversion ${ni} h`;
       // the mast's last hour (from 2026-11-01): the stability of its lowest 300 m
       let mastTxt = '';

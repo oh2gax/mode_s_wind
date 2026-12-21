@@ -98,9 +98,9 @@ All views of the **Sounding page** and the **Wind Map** page, with the physics b
 
 ## Windshear detection and the Windshear page
 file: Windshear_User_Guide.pdf
-version: 2.57
-date: 2026-12-19
-pages: 36
+version: 2.58
+date: 2026-12-21
+pages: 37
 open: windshear
 
 How MODE-S Wind finds low-level windshear from the aircraft's own Mode S replies (detection v2), the science behind it and how to read the **Windshear** page.
@@ -115,6 +115,7 @@ How MODE-S Wind finds low-level windshear from the aircraft's own Mode S replies
 - **Turbulence (EDR)** (research): the ICAO turbulence measure of every landing and departure from the aircraft's own replies (departures up to 5 000 ft), the **EDR + WS** and **ACI + EDR** views and the Approach History **EDR** view with its filter
 - **METAR and pilot reports**: the METAR windshear groups (`WS R22L`) and the pilot reports (ARS, WXREP) near the airport on the ACI + windshear view, and the Approach History's **Reports** list with the archive of windshear METARs
 - **Any day in the chart window**: the ACI, WS, EDR, BL and ST views for a chosen date (yesterday or any stored day) instead of the last hours, with the WS and ST views of 2 November 2026
+- **New in 2.58** (21 Dec 2026): the **XW** button — the median crosswind after each wind value on the finals (`+3 · 17R`: 17 kt from the right), with a picture
 - **New in 2.56 and 2.57**: the figure of the **Wind** button has a second picture from the live page — 19 Dec 2026, runways 04L and 04R, the band grey and violet (a tailwind higher up) under the EDR lines (2.56); a value that rounds to zero is written 0 (2.57)
 - **New in 2.55**: the chart views ACI, WS and EDR can show all flights, only the landings or only the departures (**All / App / Dep**)
 - **New in 2.51 to 2.54**: the **Wind** button — the median head- or tailwind of the recent landings drawn along each final, alone (*Wind HW*) or as a tailwind band under the EDR lines (*Wind TW*), with a figure from the live page (2.52); with EDR on, *Wind HW* lies under the EDR lines in blue, grey and violet (2.53, the figure showing it from 2.54); the alert log's **time range**; choosing an aircraft by a **click on its square** on the map; and the selected aircraft no longer shows the extended label on this page
@@ -156,9 +157,9 @@ GPS interference as the aircraft themselves report it, and how to read the three
 
 ## MODE-S Wind on a phone
 file: Mobile_User_Guide.pdf
-version: 1.94
-date: 2026-12-19
-pages: 73
+version: 1.96
+date: 2026-12-21
+pages: 75
 
 How to use the mobile view **`/app`** on a phone: one product at a time, filling the screen, every choice in the ☰ menu.
 
@@ -172,6 +173,7 @@ How to use the mobile view **`/app`** on a phone: one product at a time, filling
 - **Mast** (from 1 Nov 2026): the Kivenlahti mast's lowest 300 m — EFHK now with the mast against MEPS and the aircraft, the tiles, the profile, the boundary layer with the mast's 10-minute steps, the time series and the comparison
 - **Meteogram** (from 5 Nov 2026): one place — EFHK, a receiver site or a pinned place (a place tapped on the Weather map; from 1.92 up to eight, each can be named and removed) — over the days from MEPS, GFS (to 16 days) or both: temperature, precipitation, wind, pressure and clouds on one time axis, tap or drag for the values; from 6 Nov 2026 the **typical error** — a band showing how far the forecast has been off at EFHK by the days ahead, and up to which day GFS has been useful; from 7 Nov 2026 the **850 hPa temperature** — the models' line and the value measured by the aircraft near the receiver — and, as options, the **freezing level** (model and measured), **dew point & visibility**, **thunderstorm potential (CAPE)**, the **850 hPa wind**, the **landings' winds** at 1 000 / 2 000 ft, the **METAR** observations and the **sun times** (from 11 Nov 2026 on the long ranges too: on a row of their own, or on two short rows when the days are narrow)
 - **MLAT** (the MLAT right, from 19 Nov 2026; new in 1.92: **folding and moving the panels** of the Charts panel with a finger (also in the Statistics view), **Misfit positions** on the map, the line under the map says for how long no positions have come; new in 1.89: *no position, says so*; new in 1.88: the **Charts** panel — the full site's charts of how the positioning does, for 1 h, 24 h or 7 d; new in 1.87: the line under the map that says when no positions can be made and why; new in 1.81 to 1.86: the **map** of the system's own position fixes with radar labels, the **replay** of the last 24 hours, the selected aircraft, the panels **Traffic**, **Fixes** and **Flights** and the MLAT options): in the **Recorder** panel the monitoring view of the recording for MODE-S Wind's own multilateration — recorder and receiver clocks, the clock agreement (measured − expected time difference) for 10 min, 1 h and 24 h, by the minute, by direction, reply type and signal strength — and the order of the menu tiles from 19 Nov 2026
+- **New in 1.95 and 1.96** (21 Dec 2026): the ILS approach view's **Departures** option (was *Departures on the map*) now counts for the whole view — with Hidden also the chart under the view and the boundary layer's flight columns show the landings only; a figure of the two settings (1.95). The option **Crosswind value** adds the crosswind after each value of *Wind on the finals* (`+3 · 15R`), with a figure (1.96)
 - **New in 1.93 and 1.94** (19 Dec 2026): **Wind on the finals** in the ILS approach view — the median head- or tailwind of the latest landings as a band on each final, alone in green / amber / red or under the turbulence lines in blue / grey / violet, with the values beside the final and a summary line; the **Flights** option of the *EDR · WS · ACI · ST* view (All / Landings / Departures, in the chart and the list; from 1.94 also in the line under the view's name); the aircraft's **registration** in the read-out of a tapped flight; the **new icon** (the MODE-S Wind badge) and how a phone that already has the app gets it
 - What to do when something looks wrong, and a quick reference
 

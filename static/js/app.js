@@ -1111,7 +1111,7 @@
               // departures on the map: hide (default) / show (from 2026-10-29)
               deps: lsGet('ms_app_ils_deps', 'hide'), edrmap: lsGet('ms_app_ils_edrmap', 'off'),
               // head / tailwind on the finals of the map: off (default) / hw / tw (from 2026-12-18)
-              finwind: lsGet('ms_app_ils_finwind', 'off'),
+              finwind: lsGet('ms_app_ils_finwind', 'off'), fwx: lsGet('ms_app_ils_fwx', 'off'),
               // the MCP / FCU selected altitude after the altitude: off (default) / on (from 2026-10-30)
               selalt: lsGet('ms_app_ils_selalt', 'off'),
               // the ICAO type after the callsign on the map: off (default) / on (from 2026-10-30)
@@ -1140,6 +1140,7 @@
   if (!['hide', 'show'].includes(I.deps)) I.deps = 'hide';
   if (!['off', '30', '60'].includes(I.edrmap)) I.edrmap = 'off';
   if (!['off', 'hw', 'tw'].includes(I.finwind)) I.finwind = 'off';
+  if (!['off', 'on'].includes(I.fwx)) I.fwx = 'off';
   if (!['off', 'on'].includes(I.selalt)) I.selalt = 'off';
   if (!['off', 'on'].includes(I.actype)) I.actype = 'off';
   if (!['std', 'atc'].includes(I.lbl)) I.lbl = 'std';
@@ -1150,14 +1151,14 @@
                   ['app-ils-barbs', 'barbs', 'ms_app_ils_barbs'], ['app-ils-comp', 'comp', 'ms_app_ils_comp'],
                   ['app-ils-lvl', 'lvl', 'ms_ws_alert_lvl'], ['app-ils-show', 'show', 'ms_app_ils_show'],
                   ['app-ils-mapac', 'mapac', 'ms_app_ils_mapac'], ['app-ils-wschart', 'wschart', 'ms_app_ils_wschart'], ['app-ils-wsh', 'wsh', 'ms_app_ils_wsh'], ['app-ils-wsbl', 'wsbl', 'ms_app_ils_wsbl'], ['app-ils-blmast', 'blmast', 'ms_app_ils_blmast'],
-                  ['app-ils-vec', 'vec', 'ms_app_ils_vec'], ['app-ils-deps', 'deps', 'ms_app_ils_deps'], ['app-ils-edrmap', 'edrmap', 'ms_app_ils_edrmap'], ['app-ils-finwind', 'finwind', 'ms_app_ils_finwind'], ['app-ils-selalt', 'selalt', 'ms_app_ils_selalt'], ['app-ils-actype', 'actype', 'ms_app_ils_actype'], ['app-ils-lbl', 'lbl', 'ms_app_ils_lbl'], ['app-ils-mapst', 'mapst', 'ms_app_ils_mapst'],
+                  ['app-ils-vec', 'vec', 'ms_app_ils_vec'], ['app-ils-deps', 'deps', 'ms_app_ils_deps'], ['app-ils-edrmap', 'edrmap', 'ms_app_ils_edrmap'], ['app-ils-finwind', 'finwind', 'ms_app_ils_finwind'], ['app-ils-fwx', 'fwx', 'ms_app_ils_fwx'], ['app-ils-selalt', 'selalt', 'ms_app_ils_selalt'], ['app-ils-actype', 'actype', 'ms_app_ils_actype'], ['app-ils-lbl', 'lbl', 'ms_app_ils_lbl'], ['app-ils-mapst', 'mapst', 'ms_app_ils_mapst'],
                   ['app-ils-histopt', 'hist', 'ms_app_ils_hist'], ['app-ils-hshow', 'hshow', 'ms_app_ils_hshow']];
   for (const [id, key, ls] of ilsCtl) {
     $(id).value = I[key];
     $(id).addEventListener('change', e => {
       I[key] = e.target.value; lsSet(ls, I[key]); autoSel(); drawIls();
       if (key === 'show' || key === 'mapac' || key === 'deps') loadIls();   // the map needs positions (map=1 / near=1)
-      if (key === 'wschart' || key === 'wsh' || key === 'wsbl' || key === 'blmast') { IW.at = 0; loadIlsWs(); }
+      if (key === 'wschart' || key === 'wsh' || key === 'wsbl' || key === 'blmast' || key === 'deps') { IW.at = 0; loadIlsWs(); }
       if (key === 'edrmap') { IE.at = 0; loadEdrTracks(); }
       if (key === 'edrmap' || key === 'finwind') { IF.at = 0; loadFinWind(); }   // the wind's period follows the EDR's
       if (key === 'mapst' && I.mapst === 'atc' && window.L) loadAtc().then(drawIls).catch(() => {});
@@ -1441,6 +1442,10 @@
   }
   // the sign goes by the rounded value: 0.3 kt is "0", not "+0"
   const fwKt = v => { const r = Math.round(v); return `${r > 0 ? '+' : r < 0 ? '\u2212' : ''}${Math.abs(r)}`; };
+  // Crosswind value: On (from 2026-12-21): the median crosswind of the same landings after each value —
+  // "13R" = 13 kt from the right of an aircraft on final; an older server sends no xw
+  const fwXw = v => { const r = Math.round(v); return r ? `${Math.abs(r)}${r > 0 ? 'R' : 'L'}` : '0'; };
+  const fwXwOn = b => I.fwx === 'on' && b.xw != null;
   // the band (drawn before the EDR lines, so under them) and the line under the map
   function drawFinWind(halo) {
     const kind = fwKind(), tw = kind === 'tw', under = kind !== 'hw', light = isLight();
@@ -1456,9 +1461,14 @@
     for (const rw of (R || [])) {
       const ln = fwLine(rw), at = d => fwDest(ln.o, ln.brg, d - ln.d0);
       const side = (rw.hdg + (/L$/.test(rw.rwy) ? -90 : 90) + 360) % 360;      // labels on the outer side of a pair of finals
+      // with the crosswind the label is wider: it is hung by its near edge, so that it grows away from the band
+      const sx = Math.sin(side * FW_RAD), edge = Math.abs(sx) < 0.35 ? 'c' : sx > 0 ? 'e' : 'w';
       const lbl = (b, col) => L.marker(fwDest(at((b.d[0] + b.d[1]) / 2), side, off), { interactive: false, keyboard: false,
-        icon: L.divIcon({ className: 'ws-fw-lbl', iconSize: [34, 14], iconAnchor: [17, 7],
-          html: `<span style="color:${ink};border-color:${col}">${fwKt(b.hw)}</span>` }) }).addTo(IM.ac);
+        icon: fwXwOn(b)
+          ? L.divIcon({ className: `ws-fw-lbl ws-fw-lbl-x ws-fw-lbl-${edge}`, iconSize: [70, 14], iconAnchor: [edge === 'e' ? 0 : edge === 'w' ? 70 : 35, 7],
+              html: `<span style="color:${ink};border-color:${col}">${fwKt(b.hw)} \u00b7 ${fwXw(b.xw)}</span>` })
+          : L.divIcon({ className: 'ws-fw-lbl', iconSize: [34, 14], iconAnchor: [17, 7],
+              html: `<span style="color:${ink};border-color:${col}">${fwKt(b.hw)}</span>` }) }).addTo(IM.ac);
       let worst = null;
       for (const b of rw.bands) {
         const col = fwCol(b.hw, kind);
@@ -1477,12 +1487,13 @@
     const key = (tw ? [sw(-7, 'tailwind 5\u201310 kt'), sw(-12, 'over 10 kt')]
                : kind === 'hwu' ? [sw(8, 'headwind > 5 kt'), sw(0, '\u00b15 kt'), sw(-7, 'tailwind 5\u201310 kt'), sw(-12, 'over 10 kt')]
                : [sw(8, 'headwind > 5 kt'), sw(0, '\u00b15 kt'), sw(-8, 'tailwind > 5 kt')]).join(' ');
-    let h = `<b>${tw ? 'Tailwind' : 'Headwind'} on final, last ${per}</b> <span class="dim">${key}</span>`;
+    const xwKey = R && R.some(rw => rw.bands.some(fwXwOn));        // not with an older server that sends no crosswind
+    let h = `<b>${tw ? 'Tailwind' : 'Headwind'} on final, last ${per}</b> <span class="dim">${key}${xwKey ? ' \u00b7 crosswind: R from the right, L from the left' : ''}</span>`;
     if (!R) h += ' \u00b7 loading\u2026';
     else if (!R.length) h += ' \u00b7 no landings with wind';
     else for (const rw of R.slice(0, 3)) {
       const at3 = rw.bands.filter(b => b.ft === 1000 || b.ft === 2000 || b.ft === 3000)
-        .map((b, i) => `<b style="color:${fwCol(b.hw, vcol)}">${fwKt(b.hw)}</b>${i ? '' : ' kt'} at ${b.ft} ft`).join(', ');
+        .map((b, i) => `<b style="color:${fwCol(b.hw, vcol)}">${fwKt(b.hw)}</b>${i ? '' : ' kt'}${fwXwOn(b) ? ` \u00b7 ${fwXw(b.xw)}` : ''} at ${b.ft} ft`).join(', ');
       const m = rw.min && rw.min.hw < 0
         ? ` \u00b7 strongest tailwind <b style="color:${fwCol(rw.min.hw, vcol)}">${Math.abs(Math.round(rw.min.hw))} kt</b> at ${rw.min.ft} ft (${esc(rw.min.cs || '')} ${new Date(rw.min.ts * 1000).toISOString().slice(11, 16)})`
         : ' \u00b7 no tailwind';
@@ -1640,6 +1651,9 @@
   const ilsBlFl = () => I.wsbl === 'blh' || I.wsbl === 'bld' || I.wsbl === 'bls';
   const ilsBlField = () => I.wsbl === 'blt' ? 'temp' : I.wsbl === 'bl' ? 'wind' : I.wsbl;
   const ilsBlHint = () => ilsBlFl() ? 'Tap a column: the flight at that height (or a jet ◆).' : 'Tap a cell, a jet ◆ or the inversion bar.';
+  // Departures: Hidden / Shown is for the whole view (from 2026-12-21): the map, the turbulence lines, the
+  // approach history — and the chart under the view with the boundary layer's flight columns
+  const ilsDeps = () => I.deps === 'show';
   async function loadIlsWs() {
     if ((I.wschart === 'off' && I.wsbl === 'off') || Date.now() - IW.at < 60000) return;
     IW.at = Date.now();
@@ -1648,7 +1662,7 @@
       const ilsMast = bl && I.blmast === 'on' && !ilsBlFl();
       const [aph, dep, wx, blr, flr, mh] = await Promise.all([
         ws ? fetch(`/api/windshear/approach-history?lite=1&window=${win}`, { cache: 'no-store' }).then(r => r.json()) : Promise.resolve(null),
-        ws ? fetch(`/api/windshear/departures?window=${win}`, { cache: 'no-store' }).then(r => r.json()) : Promise.resolve(null),
+        ws && ilsDeps() ? fetch(`/api/windshear/departures?window=${win}`, { cache: 'no-store' }).then(r => r.json()) : Promise.resolve(null),   // only when shown (2026-12-21)
         ws ? fetch(`/api/wx/reports?hours=${hours + 1}&ws=1&near=1`, { cache: 'no-store' }).then(r => r.json()).catch(() => null) : Promise.resolve(null),
         bl ? fetch(`/api/boundary?hours=${hours}`, { cache: 'no-store' }).then(r => r.json()).catch(() => null) : Promise.resolve(null),
         bl && ilsBlFl() ? fetch(`/api/boundary/flights?hours=${hours + 1}`, { cache: 'no-store' }).then(r => r.json()).catch(() => null) : Promise.resolve(null),
@@ -1671,11 +1685,13 @@
     const ctx = cv.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const ro = document.createElement('div');                       // the chart's own read-out, shortened below
-    IW.dots = WsCondChart.draw(ctx, W, H, ro, { aph: IW.aph, dep: IW.dep, ga: [], hours: IW.hours, fetchedMs: IW.fetched,
+    IW.dots = WsCondChart.draw(ctx, W, H, ro, { aph: IW.aph, dep: ilsDeps() ? IW.dep : [], ga: [], hours: IW.hours, fetchedMs: IW.fetched,
       parts: I.wschart === 'aci' ? ['aci', 'ws'] : ['edr', 'ws'],
       met: IW.wx ? IW.wx.metars : [], rep: IW.wx ? IW.wx.reports : [] });
     const parts = ro.innerHTML.split('<br>').map(t => t.trim());                 // its own lines (ws_cond_chart.js)
-    $('app-ils-wsro').innerHTML = [parts.find(t => t.startsWith('Last') || t.startsWith('EDR')), parts.find(t => t.startsWith('WS ')),
+    const wsLine = parts.find(t => t.startsWith('WS '));
+    $('app-ils-wsro').innerHTML = [parts.find(t => t.startsWith('Last') || t.startsWith('EDR')),
+      wsLine && !ilsDeps() ? wsLine.replace(', 0 dep', '') : wsLine,      // hidden, not "0 dep"
       parts.find(t => t.startsWith('<span style='))].filter(Boolean).join(' · ');   // + METAR WS / pilot reports
   }
   function drawIlsBl(W) {                     // the boundary layer under the chart (from 2026-10-31)
@@ -1689,7 +1705,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // left margin 24 px as the chart above, so the hours line up
     IW.dots2 = WsCondChart.drawBoundaryLayer(ctx, W, H, $('app-ils-blro'), {
-      bl: IW.bl, fl: IW.fl, hours: parseInt(I.wsh, 10) || 3, field: ilsBlField(), fetchedMs: IW.bl ? IW.blAt : 0, L: 24,
+      bl: IW.bl, fl: IW.fl, flNoDep: !ilsDeps(), hours: parseInt(I.wsh, 10) || 3, field: ilsBlField(), fetchedMs: IW.bl ? IW.blAt : 0, L: 24,
       mast: I.blmast === 'on' && !ilsBlFl() ? IW.mast : null });
   }
   $('app-ils-blpick').textContent = ilsBlHint();

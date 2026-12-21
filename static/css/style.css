@@ -1002,6 +1002,10 @@ main { position: fixed; top: var(--navbar-h); left: 0; right: 0;
 .ws-edr-sum .ws-fw-key { height: 5px; }
 .ws-edr-sum .ws-fw-note { color: var(--text-3); }
 .ws-fw-lbl { background: none; border: 0; }
+/* with the crosswind (from 2026-12-21) the label hangs by its near edge: -e grows to the east of its point, -w to the west */
+.ws-fw-lbl-x { white-space: nowrap; }
+.ws-fw-lbl-x.ws-fw-lbl-w { text-align: right; }
+.ws-fw-lbl-x.ws-fw-lbl-c { text-align: center; }
 .ws-fw-lbl span { display: inline-block; min-width: 22px; padding: 0 3px; border-bottom: 2px solid; text-align: center;
   font: 600 10px/13px Consolas, 'Cascadia Mono', 'Roboto Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
   text-shadow: 0 0 2px #000, 0 0 3px #000; white-space: nowrap; }
@@ -1034,6 +1038,7 @@ main { position: fixed; top: var(--navbar-h); left: 0; right: 0;
 #ws-edr-btn    { min-width: 78px; }
 #ws-edrph-btn  { min-width: 39px; }
 #ws-fw-btn     { min-width: 64px; }   /* Wind / Wind HW / Wind TW (from 2026-12-18) */
+#ws-fwx-btn    { min-width: 34px; }   /* XW: the crosswind beside the wind values (from 2026-12-21) */
 #ws-style-btn  { min-width: 46px; }
 #ws-lbls-btn   { min-width: 58px; }
 #ws-rings-btn  { min-width: 62px; }
@@ -1043,8 +1048,9 @@ main { position: fixed; top: var(--navbar-h); left: 0; right: 0;
   .ws-map-count { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 1400px) {
-  .ws-map-controls { gap: 4px; }     /* with the Wind button (2026-12-18): tighter, and the button says HW / TW */
+  .ws-map-controls { gap: 2px; }     /* with the Wind button (2026-12-18): tighter, and the button says HW / TW; 2 px with the XW button (2026-12-21) */
   #ws-fw-btn { min-width: 40px; }
+  #ws-fwx-btn { min-width: 30px; padding-left: 5px; padding-right: 5px; }
   .ws-map-count { display: none; }   /* the bar then still clears the zoom buttons (1280 px); the strips' summary has the counts */
 }
 

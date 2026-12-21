@@ -2896,10 +2896,12 @@ def create_app(
         each 200-ft band of the approach records (bands_json: wind per band, ft
         MSL; headwind = speed × cos(direction − runway heading), negative =
         tailwind) as the MEDIAN of the landings, with the piece of the 3° path
-        the band covers.
+        the band covers.  From 2026-12-21 also the crosswind of the band, "xw" =
+        the median of speed × sin(direction − runway heading): positive = from
+        the right of an aircraft on final, negative = from the left.
 
         {"minutes", "t", "rwys": [{rwy, hdg, thr: [lat, lon], elev, n,
-          bands: [{ft, hw, n, d: [d0, d1]}],        # d: NM from the threshold
+          bands: [{ft, hw, xw, n, d: [d0, d1]}],    # d: NM from the threshold
           min: {hw, ft, cs, ts} | null}]}           # the strongest tailwind of one landing
         Runways with the most landings first.  Nothing is stored for it."""
         import json as _json
@@ -2927,15 +2929,18 @@ def create_app(
             except (TypeError, ValueError):
                 continue
             got = False
-            p = per.setdefault(r["runway"], {"n": 0, "b": {}, "min": None})
+            p = per.setdefault(r["runway"], {"n": 0, "b": {}, "x": {}, "min": None})
             for k, v in bands.items():
                 try:
                     ft = int(k)
-                    hw = float(v["spd"]) * _math.cos(_math.radians(float(v["dir"]) - hdg))
+                    rel = _math.radians(float(v["dir"]) - hdg)
+                    hw = float(v["spd"]) * _math.cos(rel)
+                    xw = float(v["spd"]) * _math.sin(rel)
                 except (TypeError, ValueError, KeyError):
                     continue
                 got = True
                 p["b"].setdefault(ft, []).append(hw)
+                p["x"].setdefault(ft, []).append(xw)
                 if hw < 0 and (p["min"] is None or hw < p["min"]["hw"]):
                     p["min"] = {"hw": round(hw, 1), "ft": ft, "cs": r["callsign"] or r["icao"], "ts": r["ts"]}
             if got:
@@ -2951,7 +2956,8 @@ def create_app(
                 d1 = (ft + 100 - elev) / _wsm.GS_FT_PER_NM
                 if d1 <= 0:
                     continue
-                bl.append({"ft": ft, "hw": round(_stat.median(p["b"][ft]), 1), "n": len(p["b"][ft]),
+                bl.append({"ft": ft, "hw": round(_stat.median(p["b"][ft]), 1),
+                           "xw": round(_stat.median(p["x"][ft]), 1), "n": len(p["b"][ft]),
                            "d": [round(max(0.0, (ft - 100 - elev) / _wsm.GS_FT_PER_NM), 3), round(d1, 3)]})
             out.append({"rwy": name, "hdg": rw["heading"], "thr": [rw["thr_lat"], rw["thr_lon"]], "elev": elev,
                         "n": p["n"], "bands": bl, "min": p["min"]})
