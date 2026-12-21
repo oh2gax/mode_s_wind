@@ -129,7 +129,69 @@
 /* the full page: one column from top to bottom on the left as on the phone (from 2026-11-06;
    before, a grid of 420-px columns let cards of different heights land anywhere); the tab
    bar and the banner across the page as before */
-.page-pilot > .apl-body, .page-pilot > .pl-disc { width: 100%; max-width: 900px; align-self: flex-start; }
+.pl-left > .apl-body, .pl-left > .pl-disc { width: 100%; }
+/* ── the approach map on the right of the wide page (from 2026-12-21, static/js/pilot_map.js):
+   the cards keep their column (max 900 px, down to what is left beside a 420-px map); the map
+   takes the rest, stays in place while the cards scroll, and is not shown under 1250 px ── */
+.pl-main { display: flex; flex-direction: column; gap: .7rem; }
+.pl-left { display: flex; flex-direction: column; gap: .7rem; width: 100%; max-width: 900px; min-width: 0; }
+.pl-map { display: none; }
+@media (min-width: 1250px) {
+  .pl-main { flex-direction: row; align-items: flex-start; gap: 12px; }
+  .pl-left { flex: 0 1 900px; }
+  .pl-map { display: flex; flex-direction: column; flex: 1 0 420px; min-width: 420px; position: sticky; top: 0; height: 600px;
+            border: 1px solid var(--border); border-radius: 6px; background: var(--bg-1); overflow: hidden; }
+}
+.pl-map-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.pl-map-bar .t { font-size: 14px; color: var(--text-1); }
+.pl-map-sub { color: var(--text-3); font-size: 12px; margin-right: auto; }
+.plm-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.plm-chips .lab { color: var(--text-3); font-size: 12px; }
+.plm-chips button { padding: 4px 11px; border-radius: 16px; border: 1px solid var(--border); background: var(--bg-2); color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
+.plm-chips button:hover { color: var(--text-1); }
+.plm-chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.plm-chips button:disabled { opacity: .45; cursor: default; }
+.plm-chips button[data-plm="xw"] { margin-left: 8px; }
+.pl-map-wrap { position: relative; flex: 1 1 auto; min-height: 0; }
+#plm-map { position: absolute; inset: 0; isolation: isolate; background: #161a20; font: inherit; }
+/* the values beside a final: bigger than on the Windshear page, with the height under them */
+.plm-lbl { background: none; border: 0; white-space: nowrap; }
+.plm-lbl span { display: inline-block; padding: 0 4px 1px; border-bottom: 3px solid;
+  font: 700 15px/18px Consolas, 'Cascadia Mono', 'Roboto Mono', 'DejaVu Sans Mono', ui-monospace, monospace; text-shadow: 0 0 3px #000, 0 0 4px #000; }
+.plm-lbl small { display: block; padding: 1px 4px 0; font-size: 11px; line-height: 13px; color: #9aa6b5; text-shadow: 0 0 3px #000, 0 0 4px #000; }
+.plm-lbl.one small { display: inline; padding: 0 0 0 5px; }       /* a small map: the height on the value's line */
+.plm-lbl.tiny span { font-size: 13px; line-height: 16px; border-bottom-width: 2px; }
+.plm-lbl-w { text-align: right; }
+.plm-lbl-c { text-align: center; }
+.plm-rwy { background: none; border: 0; text-align: center; font: 700 15px/20px Consolas, 'Cascadia Mono', 'Roboto Mono', 'DejaVu Sans Mono', ui-monospace, monospace; color: #7b8594; }
+.plm-rwy span { display: inline-block; padding: 0 5px; border-radius: 3px; background: #161a20; }      /* covers the dashed line under the name */
+.plm-rwy.on { color: #f1f5f9; }
+[data-theme="light"] .plm-rwy span { background: #e2e4e7; }
+[data-theme="light"] .plm-lbl span, [data-theme="light"] .plm-lbl small { text-shadow: 0 0 3px #fff, 0 0 4px #fff; }
+[data-theme="light"] .plm-lbl small { color: #5d6672; }
+[data-theme="light"] .plm-rwy { color: #7a828d; }
+[data-theme="light"] .plm-rwy.on { color: #0b1220; }
+/* under the map, so that nothing lies over a final: the summary (a block per runway, side by side) and the colour key */
+.pl-map-foot { flex: 0 0 auto; max-height: 42%; overflow-y: auto; border-top: 1px solid var(--border); padding: 8px 12px 9px;
+  color: var(--text-1); font-size: 13px; line-height: 1.5; }
+.plm-rws { display: flex; flex-wrap: wrap; gap: 4px 28px; }
+.plm-rwb { min-width: 250px; }
+.plm-key { margin-top: 6px; font-size: 12px; color: var(--text-2); display: flex; flex-wrap: wrap; gap: 2px 18px; }
+.plm-box:empty, .plm-key:empty { display: none; }
+.plm-sfc { color: var(--text-2); margin-bottom: 3px; }
+.plm-rw { font-size: 14px; }
+.plm-vals { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 14px; }
+.plm-v small { color: var(--text-3); font-size: 11px; }
+.plm-dep { margin-top: 3px; color: var(--text-2); }
+.plm-dim { color: var(--text-3); }
+.plm-note { font-size: 11px; }
+.plm-ki { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; white-space: nowrap; }
+.plm-ki i { display: inline-block; width: 16px; border-radius: 2px; }
+.plm-ki i.b { height: 8px; }
+.plm-ki i.l { height: 4px; }
+.plm-res { color: #f59e0b; }
+[data-theme="light"] .plm-res { color: #b45309; }
+@media (max-width: 1700px) { .plm-key > div:not(.plm-res) { display: none; } }   /* a smaller map: no colour key under it (the chips' tooltips have the colours) */
 .apl-wide .apl-svg { max-width: 680px; max-height: 620px; display: block; margin: 0 auto; }
 .apl-wide .apl-seg, .apl-wide .apl-warn, .apl-wide .apl-srch, .apl-wide .apl-back, .apl-wide .apl-pad, .apl-wide .apl-pre { grid-column: 1 / -1; }
 .apl-wide .apl-seg, .apl-wide .apl-srch, .apl-wide .apl-back, .apl-wide .apl-warn { margin-top: 0; }

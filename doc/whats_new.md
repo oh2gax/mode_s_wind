@@ -3,11 +3,12 @@
 Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY). The full technical history is in CHANGELOG.md.
 
-## v.21122026 — Phone app, ILS approach: hidden departures are hidden in the charts too; the crosswind beside the wind values on the finals
+## v.21122026 — Pilot page: an approach map beside the cards; phone app, ILS approach: hidden departures are hidden in the charts too; the crosswind beside the wind values on the finals
 
+- **Pilot page (full site): an approach map on the right.** On a wide window the empty space beside the cards is now a map of the airport and all its approach lines, the same on every tab. On each final that had landings it shows the wind along the runway as a wide coloured band, the head / tail and crosswind values at 500, 1 000 and 2 000 ft above the runway in large type (*+3 · 17R*), and the turbulence of the landings as lines on top. The values are the same numbers as in the *Wind on final* card. Chips above the map switch Wind (Off / Headwind / Tailwind), Crosswind, Turbulence and Departures; a summary per runway is under the map. It follows the page's Window, shows no live aircraft, and needs a window at least 1250 px wide (narrower windows show the page as before). For users with the Pilot right, as the whole page.
 - **One *Departures* option for the whole ILS approach view.** With departures hidden (the default) the chart under the view still showed them. Now *Hidden* means hidden everywhere in the view: the chart under the view (WS + EDR or WS + ACI) shows the landings only, and so do the flight-by-flight boundary-layer charts under it (BL headwind, BL Δ headwind, BL shear). With *Shown* the departures are back in all of them, as on the map. The option is now called *Departures* (it was *Departures on the map*); your saved choice is kept.
 - **Crosswind beside the wind on the finals.** The values beside the finals can now carry the crosswind as well: *+3 · 15R* is 3 kt of headwind and 15 kt from the right of an aircraft on final (*L* = from the left). It is the median crosswind of the same landings at the same height. In the phone app: the new option *Crosswind value* (Off / On) under *Wind on the finals* in the ILS approach options. On the Windshear page: the new **XW** button after the Wind button. Off by default in both; the summary under the map, or in the box, gets the same values. The colours of the band do not change.
-- **Mobile guide 1.96** and **Windshear guide 2.58** (User guides) — describe the *Departures* option and the crosswind values, with pictures.
+- **Mobile guide 1.97** and **Windshear guide 2.58** (User guides) — describe the Pilot page's map, the *Departures* option and the crosswind values, with pictures.
 
 ## v.19122026 — Phone app: the new icon for an app that is already installed; Windshear charts: landings, departures or both; Mobile guide 1.94
 

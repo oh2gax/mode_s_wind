@@ -3213,6 +3213,19 @@ def create_app(
 
     # ── Pilot view (web/api/pilot.py, from 2026-11-05; the Pilot right) ─────
 
+    @app.route("/api/pilot/finals")
+    def pilot_finals_api():
+        """The approach map of the full site's Pilot page (from 2026-12-21):
+        ?min=30|60|120 (default 60) — for every runway with a landing in the window
+        the wind on final at 13 heights above the runway (the band's pieces) and at
+        the card's three, head and cross, by the same calculation as the brief's
+        wind on final; the surface wind of the METAR and the strongest tailwind of a
+        single landing (web/api/pilot.py finals)."""
+        if not _pilot_ok():
+            return _pilot_denied()
+        from web.api import pilot as _p
+        return _private(_gzip_json(_p.finals(get_db(), request.args.get("min", 60, type=int))))
+
     @app.route("/api/pilot/brief")
     def pilot_brief_api():
         """EFHK now: ?min=30|60|120 (default 60) — the METAR, the runways in use,

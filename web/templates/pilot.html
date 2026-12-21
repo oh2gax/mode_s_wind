@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {#- The full site's Pilot page (/pilot, from 2026-11-05 evening): the phone's Pilot
     view (static/js/app_pilot.js, the same renderers and /api/pilot/*) with its tabs
-    in a bar as on the Sounding page and the cards side by side.  For the users with
+    in a bar as on the Sounding page, the cards in one column on the left and,
+    from 2026-12-21 on a window of 1250 px or more, the approach map on the right
+    (static/js/pilot_map.js).  For the users with
     the Pilot right (web/rights.py); for everyone else the route answers 404. -#}
 {% block title %}Pilot – MODE-S Wind{% endblock %}
 
@@ -18,8 +20,34 @@
     <span class="pl-sub" id="pl-sub"></span>
   </div>
   <div id="apl-ban" class="apl-ban">Research only — not for flight operations</div>
-  <div id="apl-body" class="apl-body"></div>
-  <div class="pl-disc">Research data — what the aircraft before you measured at EFHK, from their own Mode S replies, with the MEPS model of MET Norway and the observations of the FMI (open data, CC BY 4.0). Not an official briefing and not for flight operations: use the ATIS / METAR, TAF, NOTAMs and the official weather briefing. Heights on Approach, Departure, Turbulence and My flight are ft above the runway (EFHK 179 ft), on Icing ft MSL, on Aloft flight levels. The same view is on the phone (/app → Pilot); the choices here are kept in this browser. Shown to users with the Pilot right.</div>
+  <div class="pl-main">
+    <div class="pl-left">
+      <div id="apl-body" class="apl-body"></div>
+    <div class="pl-disc">Research data — what the aircraft before you measured at EFHK, from their own Mode S replies, with the MEPS model of MET Norway and the observations of the FMI (open data, CC BY 4.0). Not an official briefing and not for flight operations: use the ATIS / METAR, TAF, NOTAMs and the official weather briefing. Heights on Approach, Departure, Turbulence and My flight are ft above the runway (EFHK 179 ft), on Icing ft MSL, on Aloft flight levels. The same view is on the phone (/app → Pilot); the choices here are kept in this browser. Shown to users with the Pilot right.</div>
+    </div>
+    {#- The approach map (from 2026-12-21, static/js/pilot_map.js): shown from 1250 px of window
+        width, in the space right of the cards; the same on every tab. -#}
+    <aside class="pl-map" id="pl-map" aria-label="Approach map">
+      <div class="pl-map-bar">
+        <b class="t">Approach map</b>
+        <span class="pl-map-sub" id="plm-sub"></span>
+        <span class="plm-chips" role="group" aria-label="What the map shows">
+          <span class="lab">Wind</span>
+          <button type="button" data-plm="wind:off" title="No wind band on the finals">Off</button>
+          <button type="button" data-plm="wind:hw" title="The whole final coloured by the median wind along the runway of the landings in the Window: green a headwind over 5 kt, amber within ±5 kt, red a tailwind over 5 kt — with Turbulence on, a band under its lines in blue, grey and violet (tailwind)">Headwind</button>
+          <button type="button" data-plm="wind:tw" title="Only the pieces with more than 5 kt of tailwind, in violet (darker over 10 kt)">Tailwind</button>
+          <button type="button" data-plm="xw" title="The crosswind after each value: 17R = 17 kt from the right of an aircraft on final, L = from the left">Crosswind</button>
+          <button type="button" data-plm="edr" title="The turbulence (EDR) of the landings in the Window along their paths: green smooth, yellow light 0.10, orange moderate 0.20, red severe 0.45">Turbulence</button>
+          <button type="button" data-plm="dep" title="Also the turbulence of the departures' climb-outs">Departures</button>
+        </span>
+      </div>
+      <div class="pl-map-wrap"><div id="plm-map"></div></div>
+      <div class="pl-map-foot">
+        <div class="plm-box" id="plm-box"></div>
+        <div class="plm-key" id="plm-key"></div>
+      </div>
+    </aside>
+  </div>
 </div>
 {% endif %}
 {% endblock %}
@@ -27,6 +55,7 @@
 {% block scripts %}
 {% if pilot_view %}
 <script src="{{ url_for('static', filename='js/app_pilot.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pilot_map.js') }}"></script>
 <script>
 (function () {
   'use strict';
@@ -55,6 +84,7 @@
   const subEl = document.getElementById('pl-sub');
   AppPilot.init({ sub: t => { subEl.textContent = t; }, wide: true, wx, wxSaved: () => rd(SAVE) != null });
   AppPilot.show();
+  PilotMap.init();                  // the approach map on the right (wide windows)
   setInterval(() => { if (!document.hidden) AppPilot.refresh(); }, 60e3);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) AppPilot.refresh(); });
   let rt = null;

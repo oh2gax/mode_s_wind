@@ -209,6 +209,24 @@ BRIEF_HEIGHTS_MORE = (300, 500, 750, 1000, 1500, 2000, 2500)   # from 2026-11-06
 BRIEF_HEIGHTS_ALL = tuple(range(200, 2601, 200))                 # from 2026-11-07: 13 heights, the 200-ft spacing of the stored bands
 
 
+def _final_comps(L, rwy, hdg, thr, h, own: bool = True):
+    """The landings' (headwinds, crosswinds) at h ft above the runway on heading
+    hdg — own: only the landings on rwy, else all of them.  The one calculation of
+    the wind on final: Now's card (brief) and the approach map (finals)."""
+    hs, xs = [], []
+    if hdg is None:
+        return hs, xs
+    for r in L:
+        if own and r["runway"] != rwy:
+            continue
+        w = _band_wind(_j(r["bands_json"]), h + thr, near=100.0)
+        if w:
+            a, b = _comp(w[0], w[1], hdg)
+            hs.append(a)
+            xs.append(b)
+    return hs, xs
+
+
 def brief(db, minutes: int = 60, now: float | None = None, rwys: list | None = None, more: bool | str = False) -> dict:
     """rwys (from 2026-11-06): the runways the pilot chose for the wind on final, in
     place of the runways in use (the two with the most landings).  A chosen runway
@@ -246,15 +264,7 @@ def brief(db, minutes: int = 60, now: float | None = None, rwys: list | None = N
         if not own:
             e["from"] = {k: v for k, v in arr.items()}
         for h in heights:
-            hs, xs = [], []
-            for r in L:
-                if (own and r["runway"] != rwy) or hdg is None:
-                    continue
-                w = _band_wind(_j(r["bands_json"]), h + thr, near=100.0)
-                if w:
-                    a, b = _comp(w[0], w[1], hdg)
-                    hs.append(a)
-                    xs.append(b)
+            hs, xs = _final_comps(L, rwy, hdg, thr, h, own)
             e[str(h)] = [round(_median(hs)), round(_median(xs)), len(hs)] if hs else None
         rows.append(e)
     ws, edr = [], []
@@ -285,6 +295,68 @@ def brief(db, minutes: int = 60, now: float | None = None, rwys: list | None = N
             "runways": names, "chosen": rwys, "heights": list(heights), "rows": rows, "ws": ws, "ga": ga,
             "edr": {"med": _r(_median(edr), 3), "max": _r(max(edr), 3) if edr else None, "n": len(edr)},
             "bl": bl_now(db, now)}
+
+
+# ── The approach map of the full site's Pilot page (from 2026-12-21) ──────────
+
+FINALS_LABELS = BRIEF_HEIGHTS                         # the values written beside a final: the card's three heights
+
+
+def finals(db, minutes: int = 60, now: float | None = None) -> dict:
+    """For every runway with a landing in the window: the wind on final for the
+    map — the SAME calculation as Now's "Wind on final" (_final_comps: the
+    landings' band winds at a height above the runway, resolved on the runway
+    heading, the median of the landings), so the card and the map show the same
+    numbers.
+
+    {"now", "min", "metar": {ts, wdir, wspd, wgst} | null, "heights": [200 … 2600],
+     "labels": [500, 1000, 2000], "dep": {rwy: n},
+     "rwys": [{rwy, hdg, thr: [lat, lon], elev, n, sfc: [head, cross] | null,
+               "h": {"200": [head, cross, n, head 0.1 kt, cross 0.1 kt] | null, …},
+               "min": {hw, h, ty, t} | null}]}
+    head / cross are whole knots, rounded as on the card (cross + = from the
+    right); the two 0.1-kt values are for the colour limits.  "h" has the 13
+    heights of BRIEF_HEIGHTS_ALL (the pieces of the band, each ± 100 ft) and the
+    label heights.  "min": the strongest tailwind of a single landing at one of
+    the 13 heights — with its aircraft type and time, as Now's lists (no
+    callsign).  Runways with the most landings first."""
+    now = time.time() if now is None else now
+    minutes = minutes if minutes in WINDOW_MIN else 60
+    t0 = now - minutes * 60
+    m = metar(db, now)
+    L = _landings(db, t0, now)
+    arr, dep = {}, {}
+    for r in L:
+        arr[r["runway"]] = arr.get(r["runway"], 0) + 1
+    for r in _departures(db, t0, now):
+        rw = (_j(r["shear_json"]) or {}).get("rwy")
+        if rw:
+            dep[rw] = dep.get(rw, 0) + 1
+    hts = sorted(set(BRIEF_HEIGHTS_ALL) | set(FINALS_LABELS))
+    out = []
+    for rwy in sorted(arr, key=lambda k: -arr[k]):
+        rw = next((r for r in EFHK_RUNWAYS if r["name"] == rwy), None)
+        hdg = _hdg(rwy)
+        if rw is None or hdg is None:
+            continue
+        thr = _thr(rwy)
+        e = {"rwy": rwy, "hdg": hdg, "thr": [rw["thr_lat"], rw["thr_lon"]], "elev": thr, "n": arr[rwy],
+             "sfc": _sfc(m, hdg), "h": {}, "min": None}
+        for h in hts:
+            hs, xs = _final_comps(L, rwy, hdg, thr, h)
+            e["h"][str(h)] = ([round(_median(hs)), round(_median(xs)), len(hs),
+                               round(_median(hs), 1), round(_median(xs), 1)] if hs else None)
+        for r in L:
+            if r["runway"] != rwy:
+                continue
+            for h in BRIEF_HEIGHTS_ALL:
+                hs, _xs = _final_comps([r], rwy, hdg, thr, h)
+                if hs and hs[0] < 0 and (e["min"] is None or hs[0] < e["min"]["hw"]):
+                    e["min"] = {"hw": round(hs[0], 1), "h": h, "ty": r["aircraft_type"], "t": int(r["ts"])}
+        out.append(e)
+    return {"now": int(now), "min": minutes,
+            "metar": {k: m.get(k) for k in ("ts", "wdir", "wspd", "wgst")} if m else None,
+            "heights": list(BRIEF_HEIGHTS_ALL), "labels": list(FINALS_LABELS), "dep": dep, "rwys": out}
 
 
 # ── Approach ─────────────────────────────────────────────────────────────────
