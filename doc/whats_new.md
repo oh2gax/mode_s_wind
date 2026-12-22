@@ -3,6 +3,13 @@
 Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY). The full technical history is in CHANGELOG.md.
 
+## v.22122026 — Pilot page (full site): Windshear and Wind on final moved up, a shorter boundary-layer card, live traffic on the approach map
+
+- **Pilot page, *Now*: a new order of the cards.** On the full site the cards now come METAR → **Windshear** → **Wind on final** → **Boundary layer**, then the runways in use and the turbulence. The phone's Pilot view keeps its order.
+- **A shorter boundary-layer card on the full site.** One row each for the surface inversion, the inversion aloft and the low-level jet, with the strength and the heights above the airport in large type (*+2.2 K moderate · 1 200–1 800 ft*) and one line of figures after them: the temperatures, the winds below and above, and since when. A marked wind change and an icing risk are short amber tags; *None* is green. What the three things mean is folded under **What these mean**. The numbers are the same as before, and the phone's card is unchanged.
+- **Traffic on the Pilot page's approach map.** A new **Traffic** button above the map, **Off** by default. Click it to step through **ILS Only → Departures → All 30NM → All 100NM** — the same choices as on the Windshear page. The aircraft are shown as on the Windshear page's ATC display: an open square with history plots, a one-minute speed vector and a three-line label (callsign / level and trend / ground speed and type), placed clear of the wind values. Updated every five seconds; your choice is remembered.
+- **Mobile guide 1.98** (User guides) — describes the new order, the short card and the Traffic button, with new pictures of the page.
+
 ## v.21122026 — Pilot page: an approach map beside the cards; phone app, ILS approach: hidden departures are hidden in the charts too; the crosswind beside the wind values on the finals
 
 - **Pilot page (full site): an approach map on the right.** On a wide window the empty space beside the cards is now a map of the airport and all its approach lines, the same on every tab. On each final that had landings it shows the wind along the runway as a wide coloured band, the head / tail and crosswind values at 500, 1 000 and 2 000 ft above the runway in large type (*+3 · 17R*), and the turbulence of the landings as lines on top. The values are the same numbers as in the *Wind on final* card. Chips above the map switch Wind (Off / Headwind / Tailwind), Crosswind, Turbulence and Departures; a summary per runway is under the map. It follows the page's Window, shows no live aircraft, and needs a window at least 1250 px wide (narrower windows show the page as before). For users with the Pilot right, as the whole page.

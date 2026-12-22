@@ -309,7 +309,7 @@ def finals(db, minutes: int = 60, now: float | None = None) -> dict:
     heading, the median of the landings), so the card and the map show the same
     numbers.
 
-    {"now", "min", "metar": {ts, wdir, wspd, wgst} | null, "heights": [200 … 2600],
+    {"now", "min", "metar": {ts, wdir, wspd, wgst, qnh} | null, "heights": [200 … 2600],
      "labels": [500, 1000, 2000], "dep": {rwy: n},
      "rwys": [{rwy, hdg, thr: [lat, lon], elev, n, sfc: [head, cross] | null,
                "h": {"200": [head, cross, n, head 0.1 kt, cross 0.1 kt] | null, …},
@@ -355,7 +355,7 @@ def finals(db, minutes: int = 60, now: float | None = None) -> dict:
                     e["min"] = {"hw": round(hs[0], 1), "h": h, "ty": r["aircraft_type"], "t": int(r["ts"])}
         out.append(e)
     return {"now": int(now), "min": minutes,
-            "metar": {k: m.get(k) for k in ("ts", "wdir", "wspd", "wgst")} if m else None,
+            "metar": {k: m.get(k) for k in ("ts", "wdir", "wspd", "wgst", "qnh")} if m else None,
             "heights": list(BRIEF_HEIGHTS_ALL), "labels": list(FINALS_LABELS), "dep": dep, "rwys": out}
 
 

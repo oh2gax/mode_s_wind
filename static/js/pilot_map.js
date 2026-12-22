@@ -12,8 +12,13 @@
  *   – the turbulence (EDR) pieces of the landings on top (/api/windshear/edr-tracks).
  * Colours as on the Windshear page and the phone: the wind alone green / amber / red;
  * under the EDR lines blue / grey / violet; Tailwind: only the violet pieces.
- * No live traffic.  Independent of the tabs; it follows the Window select
- * (#app-pilot-min) and refreshes once a minute while the page is visible.
+ * Traffic (from 22 Dec 2026, off by default): the live aircraft as on the Windshear
+ * page's map with ATC labels — a button stepping Off → ILS Only → Departures →
+ * All 30NM → All 100NM (/api/windshear/state?lite=1&map=1…, every 5 s), drawn with
+ * atc_display.js: open squares, history plots, a 1-min speed vector, three-line labels
+ * with leader lines kept apart from each other and from the wind values.
+ * Independent of the tabs; it follows the Window select (#app-pilot-min) and refreshes
+ * once a minute while the page is visible.
  * Research data — not for flight operations.
  */
 const PilotMap = (() => {
@@ -34,8 +39,15 @@ const PilotMap = (() => {
     xw: lsGet('ms_pilot_map_xw', '1') === '1',
     edr: lsGet('ms_pilot_map_edr', '1') === '1',
     dep: lsGet('ms_pilot_map_dep', '0') === '1',
+    traffic: lsGet('ms_pilot_map_traffic', 'off'),      // off | ils | dep | all | all100
   };
   if (!['off', 'hw', 'tw'].includes(S.wind)) S.wind = 'hw';
+  const TR_MODES = ['off', 'ils', 'dep', 'all', 'all100'];
+  const TR_TXT = { off: 'Off', ils: 'ILS Only', dep: 'Departures', all: 'All 30NM', all100: 'All 100NM' };
+  const TR_Q = { ils: '', dep: '&near=1', all: '&near=1&nm=30&alt=all', all100: '&near=1&nm=100&alt=all' };
+  if (!TR_MODES.includes(S.traffic)) S.traffic = 'off';
+  const ATC = typeof AtcDisplay !== 'undefined' ? AtcDisplay : null;      // the labels need atc_display.js
+  const T = { ac: [], hist: {}, pos: {}, layer: null, at: 0, seq: 0, timer: null };
   const D = { fin: null, edr: null, geo: null, min: 0, at: 0, err: false };
   let map = null, base = null, band = null, edrL = null, lbls = null, started = false, seq = 0;
   let footH = -1, moved = false, auto = false;      // moved: the user has zoomed or moved the map (then it is not re-fitted)
@@ -191,10 +203,101 @@ const PilotMap = (() => {
       }
     }
     drawBox(ET);
+    if (T.layer) T.layer.redraw();                         // the aircraft labels keep clear of the wind values
   }
   function edrTracks() {
     const now = Date.now() / 1000, m = D.min || minutes();
     return (D.edr || []).filter(t => now - t.ts < m * 60 && (t.ph !== 'dep' || S.dep));
+  }
+
+  // ── traffic (from 2026-12-22) ──
+  // the level as on a radar label: up to the transition altitude 5 000 ft the altitude on the
+  // METAR's QNH in hundreds of feet, above it the flight level (as the Windshear page)
+  const lvl3 = pa => {
+    const q = D.fin && D.fin.metar && D.fin.metar.qnh, alt = pa - (1013.25 - (q || 1013.25)) * 27;
+    return String(alt <= 5000 ? Math.max(0, Math.round(alt / 100)) : Math.round(pa / 100)).padStart(3, '0');
+  };
+  const trShown = () => T.ac.filter(a => a.lat != null && a.lon != null
+    && (a.in_corridor || S.traffic === 'all' || S.traffic === 'all100' || (S.traffic === 'dep' && a.dep)));
+  function drawTraffic(g, m, W, H) {
+    if (S.traffic === 'off' || !ATC) return;
+    const P = ATC.pal(), lbls = [];
+    const obst = ATC.domObstacles(m, '#plm-map .leaflet-control-zoom, #plm-map .ms-map-home, #plm-map .plm-lbl, #plm-map .plm-rwy span');
+    const F = efhk();
+    if (F.length) obst.push(...ATC.lineObstacles(m, F, W, H));
+    for (const ac of trShown()) {
+      const p0 = m.latLngToContainerPoint([ac.lat, ac.lon]);
+      if (p0.x < -200 || p0.y < -200 || p0.x > W + 200 || p0.y > H + 200) continue;
+      const col = ac.landed ? P.high : ATC.symColor(ac), fade = ac.landed ? 0.5 : 1;
+      const pts = (T.hist[ac.icao] || []).filter(q => q[2] < ac._ts - 0.5).slice(-5);
+      if (pts.length) ATC.drawPlots(g, m, pts, 5, col, fade, obst);
+      if (!ac.landed) ATC.drawVector(g, m, p0, ac, 60, col, ac.in_corridor ? 0.95 : 0.7, ac.in_corridor ? 1.6 : 1.3, obst);
+      g.globalAlpha = fade; g.strokeStyle = col; g.lineWidth = 2;
+      g.strokeRect(Math.round(p0.x) - 5, Math.round(p0.y) - 5, 10, 10);                 // the open square
+      obst.push({ x: p0.x - 7, y: p0.y - 7, w: 14, h: 14 });
+      const lines = ATC.labelLines(ac, 'std', ac.callsign || ac.icao, lvl3);
+      if (lines) lbls.push({ key: ac.icao, p: p0, lines, fade, col: P.high, alt: (ac.altitude ?? 99999) - (ac.in_corridor ? 100000 : 0) });
+    }
+    g.globalAlpha = 1;
+    if (lbls.length) ATC.drawLabels(g, lbls, W, H, obst, T.pos, 13, {});
+  }
+  // A landed aircraft stays in the server's list for about 1.5 min with an unchanged position: on the
+  // approach (≤ 2 NM, below 1 000 ft) it is shown faded as landed from 15 s without a change and not
+  // shown from 30 s — the rule of static/js/ils_profile.js landedFilter and windshear.js wsLandedFilter
+  function landedFilter(list) {
+    const srvNow = Math.max(0, ...list.map(a => a.last_seen || 0)), nowS = Date.now() / 1000;
+    return list.filter(a => {
+      a.landed = 0;
+      const h = a.history;
+      if (!(a.in_corridor && a.dist_thr_nm != null && a.dist_thr_nm <= 2 && a.altitude != null && a.altitude < 1000 && Array.isArray(h) && h.length)) return true;
+      const last = h[h.length - 1];
+      let t = last.ts;
+      for (let i = h.length - 2; i >= 0 && h[i].altitude === last.altitude && h[i].dist_thr === last.dist_thr; i--) t = h[i].ts;
+      const age = srvNow - t;
+      if (age >= 30) return false;
+      if (age >= 15) { a.landed = Math.round(age); a.last_seen = nowS - age; }
+      return true;
+    });
+  }
+  async function loadTraffic() {
+    if (S.traffic === 'off' || !ATC || !started || !shown() || document.hidden) return;
+    const my = ++T.seq, mode = S.traffic;
+    try {
+      const r = await fetch('/api/windshear/state?lite=1&map=1' + TR_Q[mode], { cache: 'no-store' });
+      const st = r.ok ? await r.json() : null;
+      if (my !== T.seq || mode !== S.traffic) return;
+      const now = Date.now() / 1000, keep = new Set();
+      T.ac = landedFilter((st && st.aircraft) || []).map(a => Object.assign({}, a, { _ts: a.pos_ts || a.last_seen || now }));
+      for (const a of T.ac) {
+        if (a.lat == null || a.lon == null) continue;
+        keep.add(a.icao);
+        const t = T.hist[a.icao] || (T.hist[a.icao] = []);
+        if (!t.length && Array.isArray(a.trail) && a.trail.length > 2) {             // an aircraft on the approach: its plots at once
+          const tr = a.trail.slice(-6, -1);
+          tr.forEach((q, k) => t.push([q[0], q[1], a._ts - (tr.length - k) * 6]));
+        }
+        ATC.addTrail(t, a.lat, a.lon, a._ts);
+      }
+      for (const k of Object.keys(T.hist)) if (!keep.has(k)) { delete T.hist[k]; delete T.pos[k]; }
+      T.at = Date.now();
+    } catch (_) { /* the next poll tries again */ }
+    if (T.layer) T.layer.redraw();
+    trSub();
+  }
+  function trSync() {                                     // the button's text, the layer and the 5-s poll
+    const b = $('plm-traffic');
+    if (b) { b.textContent = TR_TXT[S.traffic]; b.classList.toggle('on', S.traffic !== 'off'); b.disabled = !ATC; }
+    if (!map || !ATC) return;
+    if (S.traffic === 'off') { T.ac = []; T.hist = {}; T.pos = {}; T.seq++; }
+    if (!T.layer) T.layer = ATC.canvasLayer(map, drawTraffic);
+    T.layer.redraw();
+    clearInterval(T.timer); T.timer = null;
+    if (S.traffic !== 'off') { loadTraffic(); T.timer = setInterval(loadTraffic, 5000); }
+    trSub();
+  }
+  function trSub() {
+    const el = $('plm-tr');
+    if (el) el.textContent = S.traffic === 'off' ? '' : `${TR_TXT[S.traffic]}: ${trShown().length} aircraft`;
   }
 
   // ── the box, the key and the line above the map ──
@@ -256,6 +359,7 @@ const PilotMap = (() => {
   function chips() {
     for (const b of document.querySelectorAll('#pl-map [data-plm]')) {
       const [k, v] = b.dataset.plm.split(':');
+      if (k === 'traffic') continue;                       // a stepping button (trSync)
       const on = k === 'wind' ? S.wind === v : !!S[k];
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
       if (k === 'xw') b.disabled = S.wind === 'off';
@@ -301,6 +405,7 @@ const PilotMap = (() => {
     } catch (_) { D.geo = {}; }
     drawBase(); drawData();
     load(true);
+    trSync();
   }
   function init() {
     const el = $('pl-map');
@@ -309,6 +414,7 @@ const PilotMap = (() => {
       const b = e.target.closest('[data-plm]');
       if (!b || b.disabled) return;
       const [k, v] = b.dataset.plm.split(':');
+      if (k === 'traffic') { S.traffic = TR_MODES[(TR_MODES.indexOf(S.traffic) + 1) % TR_MODES.length]; lsSet('ms_pilot_map_traffic', S.traffic); trSync(); return; }
       if (k === 'wind') { S.wind = v; lsSet('ms_pilot_map_wind', v); }
       else { S[k] = !S[k]; lsSet('ms_pilot_map_' + k, S[k] ? '1' : '0'); }
       chips(); drawData();
@@ -318,10 +424,10 @@ const PilotMap = (() => {
     let rt = null;
     window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!started) start(); else { size(); load(); } }, 150); });
     setInterval(() => { if (!document.hidden) load(); }, 60e3);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(); loadTraffic(); } });
     new MutationObserver(() => { drawBase(); drawData(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    chips();
+    chips(); trSync();
     start();
   }
-  return { init, home, _state: () => ({ S, D, started }) };
+  return { init, home, _state: () => ({ S, D, T, started, shown: trShown().length }) };
 })();

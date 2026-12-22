@@ -145,13 +145,15 @@
 .pl-map-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
 .pl-map-bar .t { font-size: 14px; color: var(--text-1); }
 .pl-map-sub { color: var(--text-3); font-size: 12px; margin-right: auto; }
+.plm-tr:not(:empty)::before { content: ' \00b7  '; }
 .plm-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .plm-chips .lab { color: var(--text-3); font-size: 12px; }
 .plm-chips button { padding: 4px 11px; border-radius: 16px; border: 1px solid var(--border); background: var(--bg-2); color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
 .plm-chips button:hover { color: var(--text-1); }
 .plm-chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .plm-chips button:disabled { opacity: .45; cursor: default; }
-.plm-chips button[data-plm="xw"] { margin-left: 8px; }
+.plm-chips button[data-plm="xw"], .plm-chips .lab-tr { margin-left: 8px; }
+.plm-chips button[data-plm="traffic"] { min-width: 92px; text-align: center; }      /* the stepping button keeps its width */
 .pl-map-wrap { position: relative; flex: 1 1 auto; min-height: 0; }
 #plm-map { position: absolute; inset: 0; isolation: isolate; background: #161a20; font: inherit; }
 /* the values beside a final: bigger than on the Windshear page, with the height under them */
@@ -212,6 +214,27 @@
 .apl-gz { align-items: center; }
 .apl-gz > span { margin: 0 4px 0 2px; }
 /* Now: boundary layer card (from 2026-11-08) */
+/* the full page's short boundary-layer card (from 2026-12-22): a row per thing — name, strength and
+   heights in large type, one line of figures */
+.apl-blw { display: grid; grid-template-columns: max-content max-content max-content 1fr; gap: 6px 18px; align-items: center; }
+.apl-blr { display: contents; }
+.apl-blr .n { font-size: 14px; font-weight: 600; color: var(--text-1); }
+.apl-blr .v b { display: block; font-size: 20px; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.apl-blr .v small { display: block; font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+.apl-blr .v.w { grid-column: 2 / -1; }
+.apl-blr .v.w b { font-size: 16px; }
+.apl-blr .v.w b.apl-dim { font-weight: 400; }
+.apl-blr .d { font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.apl-blr .tg { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 9px; font-size: 12px; background: rgba(251,191,36,.2); color: #fbbf24; white-space: nowrap; }
+[data-theme="light"] .apl-blr .tg { color: #92400e; }
+.apl-blr.apl-blk-moderate .v:nth-child(2) b { color: #fbbf24; }
+.apl-blr.apl-blk-strong .v:nth-child(2) b { color: #fb923c; }
+[data-theme="light"] .apl-blr.apl-blk-moderate .v:nth-child(2) b { color: #b45309; }
+[data-theme="light"] .apl-blr.apl-blk-strong .v:nth-child(2) b { color: #c2410c; }
+.apl-more { margin-top: 8px; }
+.apl-more summary { cursor: pointer; font-size: 12px; color: var(--text-3); }
+.apl-more summary:hover { color: var(--text-1); }
+.apl-more p { margin: 6px 0 0; max-width: 78ch; }
 .apl-blinv { font-size: 14px; margin: 2px 0 4px; }
 .apl-blinv b { white-space: nowrap; }      /* "1 400 ft" is not broken after the thousands (from 2026-11-10) */
 .apl-blinv span { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 8px; margin-left: 4px; background: rgba(148,163,184,.18); }
