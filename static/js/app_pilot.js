@@ -167,7 +167,7 @@
     const cnt = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<b>${esc(k)}</b> ×${v}`).join(' · ') || '—';
     // The cards are built by name and then put in order: the phone as before (METAR, boundary
     // layer, in use, wind on final, windshear, turbulence); the full page from 2026-12-22
-    // METAR, windshear, wind on final, boundary layer (in its short form), in use, turbulence
+    // METAR, in use, windshear, wind on final, boundary layer (in its short form), turbulence
     const P = { metar: metarCard(d.metar), bl: d.bl ? (OPT.wide ? blCardWide(d.bl, d.metar) : blCard(d.bl, d.metar)) : '' };
     P.inuse = card('In use', `last ${S.min} min`, `<div class="apl-note">Arrivals ${cnt(d.arr)} &nbsp;&nbsp; Departures ${cnt(d.dep)}</div>`);
     let out = [];
@@ -205,7 +205,7 @@
       [String((d.ga || []).length), 'go-arounds', (d.ga || []).length ? 'apl-xh' : '']])
       + ((d.ga || []).length ? `<div class="apl-sm">${d.ga.map(g => `${hm(g.t)} ${esc(g.rwy || '')} ${esc(g.ty || '')}${g.alt != null ? ' · ' + num(g.alt) + ' ft' : ''}`).join(' · ')}</div>` : '')));
     P.turb = out.join('');
-    return (OPT.wide ? ['metar', 'ws', 'wof', 'bl', 'inuse', 'turb'] : ['metar', 'bl', 'inuse', 'wof', 'ws', 'turb']).map(k => P[k]).join('');
+    return (OPT.wide ? ['metar', 'inuse', 'ws', 'wof', 'bl', 'turb'] : ['metar', 'bl', 'inuse', 'wof', 'ws', 'turb']).map(k => P[k]).join('');
   }
   const edrName = e => e < 0.1 ? 'smooth' : e < 0.2 ? 'light' : e < 0.45 ? 'moderate' : 'severe';
 

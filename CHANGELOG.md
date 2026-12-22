@@ -7,7 +7,13 @@ notes of the latest versions are in `doc/whats_new.md` (the **What's new** windo
 
 ---
 
-## v.22122026 — 2026-12-22 (Pilot page on the full site: Windshear and Wind on final moved up, a short boundary-layer card, live traffic with ATC labels on the approach map)
+## v.22122026 — 2026-12-22 (Pilot page on the full site: Windshear and Wind on final moved up, a short boundary-layer card, live traffic with ATC labels on the approach map; evening: In use under the METAR)
+
+### Pilot page (full site): *In use* right under the METAR (evening; `static/js/app_pilot.js`)
+
+- The order of the *Now* cards on the full page is now METAR → **In use** → Windshear → Wind on final → Boundary layer → Turbulence · go-arounds. In the first delivery of the day *In use* had stayed below the boundary layer. One line in `renderNow()`; the phone's order is unchanged.
+- **Test** (a browser on the test server): full page METAR, In use, Windshear, runway bar, Wind on final, Boundary layer, Turbulence; phone as before; the Traffic steps and the reload as in the first delivery; no page errors.
+- **Documentation**: README; `doc/Mobile_User_Guide.pdf` **1.99** (76 pages — the sentence on the order, the caption and the picture of the page); `doc/guides.md`.
 
 ### Pilot page (full site): the order of the Now cards, a short boundary-layer card, Traffic on the map (`static/js/app_pilot.js`, `static/js/pilot_map.js`, `web/templates/pilot.html`, `static/css/pilot.css`, `web/api/pilot.py`)
 
