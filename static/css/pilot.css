@@ -172,6 +172,7 @@
 .plm-lbl small { display: block; padding: 1px 4px 0; font-size: 11px; line-height: 13px; color: #9aa6b5; text-shadow: 0 0 3px #000, 0 0 4px #000; }
 .plm-lbl.one small { display: inline; padding: 0 0 0 5px; }       /* a small map: the height on the value's line */
 .plm-lbl.tiny span { font-size: 13px; line-height: 16px; border-bottom-width: 2px; }
+.plm-lbl.tiny:not(.one) small { padding-top: 0; font-size: 10.5px; line-height: 11px; }      /* a very small map, the height under the value: kept tight */
 .plm-lbl-w { text-align: right; }
 .plm-lbl-c { text-align: center; }
 .plm-rwy { background: none; border: 0; text-align: center; font: 700 15px/20px Consolas, 'Cascadia Mono', 'Roboto Mono', 'DejaVu Sans Mono', ui-monospace, monospace; color: #7b8594; }

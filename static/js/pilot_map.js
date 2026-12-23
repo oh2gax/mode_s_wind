@@ -176,31 +176,73 @@ const PilotMap = (() => {
       // a small map: the height on the value's own line (under 34 px per NM two-line values of 500 and
       // 1 000 ft would overlap); a very small one (under 21): no 500-ft value and a smaller type
       const ppn = 1 / pxNm(), one = ppn < 34, tiny = ppn < 21;
+      const placed = [];                                          // the boxes of the values of the finals already done (container px)
+      // the wind bands of the finals as boxes along them: a value should not lie on another final's band
+      const bands = [];
+      for (const rw of R) {
+        const ln = finalLine(rw), stepNm = Math.max(0.15, 9 * pxNm());
+        for (let d = 0; d <= 2700 / FT_PER_NM; d += stepNm) {
+          const p = map.latLngToContainerPoint(dest(ln.o, ln.brg, d - ln.d0));
+          bands.push({ rwy: rw.rwy, x: p.x - 9, y: p.y - 9, w: 18, h: 18 });
+        }
+      }
       for (const rw of R) {
         const ln = finalLine(rw), at = d => dest(ln.o, ln.brg, d - ln.d0);
-        const o1 = one || (S.more && !tw);                      // More heights: the height on the value's line, to fit more of them
         const outer = (rw.hdg + (/L$/.test(rw.rwy) ? -90 : 90) + 360) % 360;     // the outer side of a pair of parallel finals
         const edgeOf = sd => { const sx = Math.sin(sd * RAD); return Math.abs(sx) < 0.35 ? 'c' : sx > 0 ? 'e' : 'w'; };
-        // The values stand on the outer side — unless they would run over the map's edge there and
-        // fit better on the other side (a small map, the phone: from 2026-12-23).  Checked for the
-        // three heights of the card that are inside the map, with the text's width estimated.
+        // Where the values of this final stand (from 2026-12-23; with the parallel final and the
+        // other finals in mind from that evening, when the values of 04L and 04R stood on each
+        // other on the phone).  By default on the outer side, on a small map with the height after
+        // the value (one line).  The other ways — the height under the value again (narrower; on a
+        // small map then without the 500-ft value), the other side of the final — are taken when
+        // they keep more of the values inside the map and clear of the values of the finals already
+        // done and of the other finals' wind bands.  Never the other side when the parallel final has
+        // values too: they would stand on each other.  Counted for the card's three heights that are inside the map, with the text's
+        // width estimated; a value may be pushed in from the edge by up to 26 px (nudge, below).
+        const twin = rw.rwy.replace(/[LR]$/, c => c === 'L' ? 'R' : 'L');
+        const twinOn = twin !== rw.rwy && R.some(x => x.rwy === twin);
         const sz = map.getSize();
-        const cut = sd => {
-          const eg = edgeOf(sd); let n = 0;
-          for (const h of (D.fin.labels || [])) {
-            const v = rw.h[String(h)]; if (!v) continue;
-            const p = map.latLngToContainerPoint(dest(at(h / FT_PER_NM), sd, off));
-            if (p.y < 0 || p.y > sz.y || p.x < 0 || p.x > sz.x) continue;
-            const w = (kt(v[0]).length + (S.xw ? 3 + xwTxt(v[1]).length : 0)) * (tiny ? 8 : 9.2) + 10 + (o1 ? (ft(h).length + 3) * 6.2 + 6 : 0);
-            const x0 = eg === 'e' ? p.x : eg === 'w' ? p.x - w : p.x - w / 2;
-            if (x0 < 2 || x0 + w > sz.x - 2) n++;
-          }
-          return n;
+        const wEst = (h, v, line1) => (kt(v[0]).length + (S.xw ? 3 + xwTxt(v[1]).length : 0)) * (tiny ? 8 : 9.2) + 10 + (line1 ? (ft(h).length + 3) * 6.2 + 6 : 0);
+        const want1 = one || (S.more && !tw);                    // More heights: one line, to fit more of them
+        const hsL = (D.fin.labels || []).filter(h => rw.h[String(h)]);
+        const lay = (sd, line1, pen) => {
+          const eg = edgeOf(sd), bh = line1 ? 22 : tiny ? 31 : 36, boxes = [];
+          let score = pen;
+          hsL.forEach((h, i) => {
+            if (!S.more && !tw && (tiny || (want1 && !line1)) && i === 0 && hsL.length > 2) return;      // the 500-ft value is not drawn
+            const v = rw.h[String(h)], p = map.latLngToContainerPoint(dest(at(h / FT_PER_NM), sd, off));
+            if (p.x < 0 || p.x > sz.x || p.y < 0 || p.y > sz.y) return;
+            const w = wEst(h, v, line1);
+            let x0 = eg === 'e' ? p.x : eg === 'w' ? p.x - w : p.x - w / 2;
+            const n = eg === 'c' ? 0 : Math.min(26, Math.max(0, eg === 'w' ? 3 - x0 : x0 + w - (sz.x - 3)));
+            x0 += eg === 'w' ? n : -n;
+            const bx = { x: x0, y: p.y - 11, w, h: bh };
+            const on = q => bx.x < q.x + q.w && q.x < bx.x + bx.w && bx.y < q.y + q.h && q.y < bx.y + bx.h;
+            score += n * 0.04 + (x0 < 2 || x0 + w > sz.x - 2 ? 4 : 0) + (placed.some(on) ? 6 : 0)
+              + (bands.some(q => q.rwy !== rw.rwy && q.rwy !== twin && on(q)) ? 3 : 0);
+            boxes.push(bx);
+          });
+          return { sd, line1, boxes, score };
         };
-        const side = edgeOf(outer) !== 'c' && cut(outer) > cut((outer + 180) % 360) ? (outer + 180) % 360 : outer;
-        const edge = edgeOf(side);
-        const lbl = (h, v, col) => L.marker(dest(at(h / FT_PER_NM), side, off), { interactive: false, keyboard: false,
-          icon: L.divIcon({ className: `plm-lbl plm-lbl-${edge}${o1 ? ' one' : ''}${tiny ? ' tiny' : ''}`, iconSize: [170, o1 ? 22 : 34], iconAnchor: [edge === 'e' ? 0 : edge === 'w' ? 170 : 85, 11],
+        const inner = (outer + 180) % 360;
+        const mh = S.more && !tw;                                 // More heights: rather the other side than two lines (fewer values fit)
+        const ways = [lay(outer, want1, 0)];
+        if (one) ways.push(lay(outer, false, mh ? 3 : 1));
+        if (!twinOn && edgeOf(outer) !== 'c') { ways.push(lay(inner, want1, mh ? 1 : 2)); if (one) ways.push(lay(inner, false, mh ? 4 : 3)); }
+        const way = ways.reduce((x, y) => (y.score < x.score ? y : x));
+        placed.push(...way.boxes);
+        const side = way.sd, o1 = way.line1, edge = edgeOf(side);
+        const two = want1 && !o1;                                 // two lines on a small map: no room for the 500-ft value
+        // a value that still reaches over the edge is pushed in along its line, at most 26 px (to the
+        // band's edge), while its point is inside the map
+        const nudge = (ll, h, v) => {
+          if (edge === 'c') return 0;
+          const p = map.latLngToContainerPoint(ll), w = wEst(h, v, o1);
+          if (p.x < 0 || p.x > sz.x || p.y < 0 || p.y > sz.y) return 0;
+          return Math.round(Math.min(26, Math.max(0, edge === 'w' ? 3 - (p.x - w) : p.x + w - (sz.x - 3))));
+        };
+        const lbl = (h, v, col, ll = dest(at(h / FT_PER_NM), side, off), nx = nudge(ll, h, v)) => L.marker(ll, { interactive: false, keyboard: false,
+          icon: L.divIcon({ className: `plm-lbl plm-lbl-${edge}${o1 ? ' one' : ''}${tiny ? ' tiny' : ''}`, iconSize: [170, o1 ? 22 : 34], iconAnchor: [edge === 'e' ? nx : edge === 'w' ? 170 - nx : 85, 11],
             html: `<span style="color:${ink};border-color:${col}">${kt(v[0])}${S.xw ? ` \u00b7 ${xwTxt(v[1])}` : ''}</span><small>${ft(h)} ft</small>` }) }).addTo(lbls);
         let worst = null;
         for (const h of (D.fin.heights || [])) {
@@ -221,7 +263,8 @@ const PilotMap = (() => {
           // then first the three of the card (500, 1 000, 2 000 ft) and of the others, from the lowest,
           // those that do not stand on a value already placed.  Zooming in makes room.
           const pt = h => map.latLngToLayerPoint(dest(at(h / FT_PER_NM), side, off));
-          const hit = (p, q) => Math.abs(q.y - p.y) < 23 && Math.abs(q.x - p.x) < 176;
+          const need = o1 ? 23 : tiny ? 32 : 37;                // the height of a value: one line, or two
+          const hit = (p, q) => Math.abs(q.y - p.y) < need && Math.abs(q.x - p.x) < 176;
           const grid = (D.fin.heights || []).filter(h => rw.h[String(h)]), first = (D.fin.labels || []).filter(h => rw.h[String(h)]);
           const order = !hit(pt(1000), pt(1200)) ? grid : first.concat(grid.filter(h => !first.includes(h)));
           const put = [];
@@ -234,7 +277,7 @@ const PilotMap = (() => {
         }
         else {
           const hs = (D.fin.labels || []).filter(h => rw.h[String(h)]);
-          for (const h of hs) { if (tiny && h === hs[0] && hs.length > 2) continue; const v = rw.h[String(h)]; lbl(h, v, windCol(v[3], k)); }
+          for (const h of hs) { if ((tiny || two) && h === hs[0] && hs.length > 2) continue; const v = rw.h[String(h)]; lbl(h, v, windCol(v[3], k)); }
         }
       }
     }
@@ -269,7 +312,7 @@ const PilotMap = (() => {
   function drawTraffic(g, m, W, H) {
     if (S.traffic === 'off' || !ATC) return;
     const P = ATC.pal(), lbls = [];
-    const obst = ATC.domObstacles(m, '#plm-map .leaflet-control-zoom, #plm-map .ms-map-home, #plm-map .plm-lbl, #plm-map .plm-rwy span');
+    const obst = ATC.domObstacles(m, '#plm-map .leaflet-control-zoom, #plm-map .ms-map-home, #plm-map .plm-lbl > span, #plm-map .plm-rwy span');      // the values themselves, not their 170-px boxes
     const F = efhk();
     if (F.length) obst.push(...ATC.lineObstacles(m, F, W, H));
     for (const ac of trShown()) {
