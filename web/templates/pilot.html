@@ -19,7 +19,6 @@
       <select id="app-pilot-min"><option value="30">30 min</option><option value="60">60 min</option><option value="120">2 h</option></select></label>
     <span class="pl-sub" id="pl-sub"></span>
   </div>
-  <div id="apl-ban" class="apl-ban">Research only — not for flight operations</div>
   <div class="pl-main">
     <div class="pl-left">
       <div id="apl-body" class="apl-body"></div>
@@ -37,10 +36,11 @@
           <button type="button" data-plm="wind:hw" title="The whole final coloured by the median wind along the runway of the landings in the Window: green a headwind over 5 kt, amber within ±5 kt, red a tailwind over 5 kt — with Turbulence on, a band under its lines in blue, grey and violet (tailwind)">Headwind</button>
           <button type="button" data-plm="wind:tw" title="Only the pieces with more than 5 kt of tailwind, in violet (darker over 10 kt)">Tailwind</button>
           <button type="button" data-plm="xw" title="The crosswind after each value: 17R = 17 kt from the right of an aircraft on final, L = from the left">Crosswind</button>
+          <button type="button" data-plm="more" title="Wind values at more heights: every 200 ft from 200 to 2 600 ft above the runway that fits at the map's zoom, instead of 500, 1 000 and 2 000 ft — zoom in on a final to see them all. With Headwind.">More heights</button>
           <button type="button" data-plm="edr" title="The turbulence (EDR) of the landings in the Window along their paths: green smooth, yellow light 0.10, orange moderate 0.20, red severe 0.45">Turbulence</button>
           <button type="button" data-plm="dep" title="Also the turbulence of the departures' climb-outs">Departures</button>
           <span class="lab lab-tr">Traffic</span>
-          <button type="button" data-plm="traffic" id="plm-traffic" title="Live aircraft on the map, with labels as on a controller's display (callsign / level and trend / ground speed in tens of knots and type), a speed vector of one minute and history plots — click to step: Off → ILS Only (the aircraft inside an ILS corridor) → Departures (also the climb-outs within 15 NM below 5 000 ft) → All 30NM (every aircraft within 30 NM at any level) → All 100NM. Remembered in the browser.">Off</button>
+          <button type="button" data-plm="traffic" id="plm-traffic" title="Live aircraft on the map, with labels as on a controller's display (callsign / level, trend and the altitude selected on the autopilot panel when the aircraft sends it / ground speed in tens of knots and type), a speed vector of one minute and history plots — click to step: Off → ILS Only (the aircraft inside an ILS corridor) → Departures (also the climb-outs within 15 NM below 5 000 ft) → All 30NM (every aircraft within 30 NM at any level) → All 100NM. Remembered in the browser.">Off</button>
         </span>
       </div>
       <div class="pl-map-wrap"><div id="plm-map"></div></div>
@@ -50,6 +50,8 @@
       </div>
     </aside>
   </div>
+  {#- the research banner: from 2026-12-23 at the foot of the page, under the cards and the map -#}
+  <div id="apl-ban" class="apl-ban">Research only — not for flight operations</div>
 </div>
 {% endif %}
 {% endblock %}

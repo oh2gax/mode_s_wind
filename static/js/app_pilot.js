@@ -169,7 +169,13 @@
     // layer, in use, wind on final, windshear, turbulence); the full page from 2026-12-22
     // METAR, in use, windshear, wind on final, boundary layer (in its short form), turbulence
     const P = { metar: metarCard(d.metar), bl: d.bl ? (OPT.wide ? blCardWide(d.bl, d.metar) : blCard(d.bl, d.metar)) : '' };
-    P.inuse = card('In use', `last ${S.min} min`, `<div class="apl-note">Arrivals ${cnt(d.arr)} &nbsp;&nbsp; Departures ${cnt(d.dep)}</div>`);
+    // the full page (from 2026-12-23): the runway names in boxes and the counts in large type,
+    // arrivals on the left half of the card and departures on the right
+    const iu = o => { const e = Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
+      return e.length ? e.map(([k, v]) => `<span class="it"><b class="rw">${esc(k)}</b><span class="n">×${v}</span></span>`).join('') : '<span class="n apl-dim">—</span>'; };
+    P.inuse = OPT.wide
+      ? card('In use', `last ${S.min} min`, `<div class="apl-iu"><div><small>Arrivals</small><span class="its">${iu(d.arr)}</span></div><div><small>Departures</small><span class="its">${iu(d.dep)}</span></div></div>`)
+      : card('In use', `last ${S.min} min`, `<div class="apl-note">Arrivals ${cnt(d.arr)} &nbsp;&nbsp; Departures ${cnt(d.dep)}</div>`);
     let out = [];
     // the runways of the wind on final: Auto (the runways in use) or the pilot's own choice
     const all = d.runways || ['04L', '04R', '22L', '22R', '15', '33'], chosen = d.chosen || [];

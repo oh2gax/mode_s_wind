@@ -3,6 +3,15 @@
 Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY). The full technical history is in CHANGELOG.md.
 
+## v.23122026 — Pilot page (full site): In use in large type, more wind heights on the map, selected altitude in the traffic labels
+
+- **In use in large type.** On the full site's Pilot page each runway in use is now in a box with its count after it (*22L ×15*), arrivals on the left and departures on the right.
+- **Heights beside the runway buttons.** The *Heights* buttons (3 / 7 / 13) are on the same row as the *Wind on final* runway buttons, so the cards start higher on the page.
+- **More heights on the approach map.** A new **More heights** chip above the map (off by default). With it the map writes the head/tailwind and crosswind at every 200 ft from 200 to 2 600 ft that fits at the zoom — five values on the whole view of a full-HD screen, all thirteen after zooming in two steps on a final. Values never overlap; zoom in for more.
+- **Selected altitude in the traffic labels.** The map's aircraft labels are now the full ATC labels: after the level and its arrow comes the altitude selected on the autopilot panel, when the aircraft sends it (*035↑110*).
+- **The research banner** of the full page is now at the foot of the page, under the cards and the map.
+- **Mobile guide 2.00** (User guides) — describes these, with a new picture of *More heights*.
+
 ## v.22122026 — Pilot page (full site): Windshear and Wind on final moved up, a shorter boundary-layer card, live traffic on the approach map
 
 - **Pilot page, *Now*: a new order of the cards.** On the full site the cards now come METAR → **In use** → **Windshear** → **Wind on final** → **Boundary layer**, then the turbulence. The phone's Pilot view keeps its order.

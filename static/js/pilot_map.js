@@ -12,10 +12,13 @@
  *   – the turbulence (EDR) pieces of the landings on top (/api/windshear/edr-tracks).
  * Colours as on the Windshear page and the phone: the wind alone green / amber / red;
  * under the EDR lines blue / grey / violet; Tailwind: only the violet pieces.
+ * More heights (from 23 Dec 2026, off by default): a value at every 200-ft height that fits
+ * at the map's zoom instead of the three.
  * Traffic (from 22 Dec 2026, off by default): the live aircraft as on the Windshear
  * page's map with ATC labels — a button stepping Off → ILS Only → Departures →
  * All 30NM → All 100NM (/api/windshear/state?lite=1&map=1…, every 5 s), drawn with
- * atc_display.js: open squares, history plots, a 1-min speed vector, three-line labels
+ * atc_display.js: open squares, history plots, a 1-min speed vector, three-line full
+ * labels (callsign / level, trend and the selected altitude / speed and type)
  * with leader lines kept apart from each other and from the wind values.
  * Independent of the tabs; it follows the Window select (#app-pilot-min) and refreshes
  * once a minute while the page is visible.
@@ -40,6 +43,7 @@ const PilotMap = (() => {
     edr: lsGet('ms_pilot_map_edr', '1') === '1',
     dep: lsGet('ms_pilot_map_dep', '0') === '1',
     traffic: lsGet('ms_pilot_map_traffic', 'off'),      // off | ils | dep | all | all100
+    more: lsGet('ms_pilot_map_more', '0') === '1',       // values at every 200 ft that fits at the zoom (from 2026-12-23)
   };
   if (!['off', 'hw', 'tw'].includes(S.wind)) S.wind = 'hw';
   const TR_MODES = ['off', 'ils', 'dep', 'all', 'all100'];
@@ -169,8 +173,9 @@ const PilotMap = (() => {
         const ln = finalLine(rw), at = d => dest(ln.o, ln.brg, d - ln.d0);
         const side = (rw.hdg + (/L$/.test(rw.rwy) ? -90 : 90) + 360) % 360;      // the outer side of a pair of parallel finals
         const sx = Math.sin(side * RAD), edge = Math.abs(sx) < 0.35 ? 'c' : sx > 0 ? 'e' : 'w';
+        const o1 = one || (S.more && !tw);                      // More heights: the height on the value's line, to fit more of them
         const lbl = (h, v, col) => L.marker(dest(at(h / FT_PER_NM), side, off), { interactive: false, keyboard: false,
-          icon: L.divIcon({ className: `plm-lbl plm-lbl-${edge}${one ? ' one' : ''}${tiny ? ' tiny' : ''}`, iconSize: [170, one ? 22 : 34], iconAnchor: [edge === 'e' ? 0 : edge === 'w' ? 170 : 85, 11],
+          icon: L.divIcon({ className: `plm-lbl plm-lbl-${edge}${o1 ? ' one' : ''}${tiny ? ' tiny' : ''}`, iconSize: [170, o1 ? 22 : 34], iconAnchor: [edge === 'e' ? 0 : edge === 'w' ? 170 : 85, 11],
             html: `<span style="color:${ink};border-color:${col}">${kt(v[0])}${S.xw ? ` \u00b7 ${xwTxt(v[1])}` : ''}</span><small>${ft(h)} ft</small>` }) }).addTo(lbls);
         let worst = null;
         for (const h of (D.fin.heights || [])) {
@@ -185,6 +190,23 @@ const PilotMap = (() => {
           if (tw && (!worst || v[3] < worst.v[3])) worst = { h, v };
         }
         if (tw) { if (worst) lbl(worst.h, worst.v, windCol(worst.v[3], 'tw')); }
+        else if (S.more) {
+          // More heights (from 2026-12-23): a value at every 200-ft height that fits at the map's zoom.
+          // When the 200-ft heights have room side by side they are all shown (200 … 2 600 ft); until
+          // then first the three of the card (500, 1 000, 2 000 ft) and of the others, from the lowest,
+          // those that do not stand on a value already placed.  Zooming in makes room.
+          const pt = h => map.latLngToLayerPoint(dest(at(h / FT_PER_NM), side, off));
+          const hit = (p, q) => Math.abs(q.y - p.y) < 23 && Math.abs(q.x - p.x) < 176;
+          const grid = (D.fin.heights || []).filter(h => rw.h[String(h)]), first = (D.fin.labels || []).filter(h => rw.h[String(h)]);
+          const order = !hit(pt(1000), pt(1200)) ? grid : first.concat(grid.filter(h => !first.includes(h)));
+          const put = [];
+          for (const h of order) {
+            const p = pt(h);
+            if (put.some(q => hit(p, q))) continue;
+            put.push(p);
+            const v = rw.h[String(h)]; lbl(h, v, windCol(v[3], k));
+          }
+        }
         else {
           const hs = (D.fin.labels || []).filter(h => rw.h[String(h)]);
           for (const h of hs) { if (tiny && h === hs[0] && hs.length > 2) continue; const v = rw.h[String(h)]; lbl(h, v, windCol(v[3], k)); }
@@ -235,7 +257,7 @@ const PilotMap = (() => {
       g.globalAlpha = fade; g.strokeStyle = col; g.lineWidth = 2;
       g.strokeRect(Math.round(p0.x) - 5, Math.round(p0.y) - 5, 10, 10);                 // the open square
       obst.push({ x: p0.x - 7, y: p0.y - 7, w: 14, h: 14 });
-      const lines = ATC.labelLines(ac, 'std', ac.callsign || ac.icao, lvl3);
+      const lines = ATC.labelLines(ac, 'full', ac.callsign || ac.icao, lvl3);      // full: with the selected altitude (from 2026-12-23)
       if (lines) lbls.push({ key: ac.icao, p: p0, lines, fade, col: P.high, alt: (ac.altitude ?? 99999) - (ac.in_corridor ? 100000 : 0) });
     }
     g.globalAlpha = 1;
@@ -363,6 +385,7 @@ const PilotMap = (() => {
       const on = k === 'wind' ? S.wind === v : !!S[k];
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
       if (k === 'xw') b.disabled = S.wind === 'off';
+      if (k === 'more') b.disabled = S.wind !== 'hw';       // Tailwind shows the one strongest value
     }
   }
 
@@ -386,10 +409,12 @@ const PilotMap = (() => {
     const el = $('pl-map'), sc = $('v-pilot');
     if (!el || !sc) return;
     if (window.innerWidth < MIN_W) return;
-    // as tall as the page below the tab bar and the banner, so the whole map shows without scrolling
-    // (it then stays at the top while the cards scroll)
+    // as tall as the page below the tab bar, less the research banner at the page's foot (from
+    // 2026-12-23), so the whole map and the banner show without scrolling when the cards fit
+    // (the map then stays at the top while the cards scroll)
     const top = el.parentElement.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
-    el.style.height = Math.max(420, sc.clientHeight - top - 16) + 'px';
+    const ban = $('apl-ban'), foot = ban ? ban.offsetHeight + 9 : 0;
+    el.style.height = Math.max(420, sc.clientHeight - top - 16 - foot) + 'px';
     if (map) { if (moved) map.invalidateSize({ pan: false }); else home(); }
   }
   async function start() {

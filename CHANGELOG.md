@@ -7,6 +7,24 @@ notes of the latest versions are in `doc/whats_new.md` (the **What's new** windo
 
 ---
 
+## v.23122026 — 2026-12-23 (Pilot page on the full site: In use in large type, Heights beside the runway buttons, full traffic labels, More heights on the map, the research banner at the foot of the page)
+
+### Pilot page (full site): tuning of *Now* and of the approach map (`static/js/app_pilot.js`, `static/js/pilot_map.js`, `web/templates/pilot.html`, `static/css/pilot.css`)
+
+- **In use in large type** (`renderNow()`, styles `.apl-iu`). On the full page each runway's name is in a box (20-px bold, the page's chip look) with the count after it in the same size — `22L ×15` — the arrivals on the left half of the card and the departures on the right, each under a small caption; several runways stand side by side, most used first, and wrap under each other beside the caption on a narrow card; `—` when there are none. The phone's card is unchanged.
+- **Heights on the row of the runway buttons.** On the full page the *Heights* buttons (3 / 7 / 13) now follow the *Wind on final* runway buttons on the same row, after a gap, instead of taking a row of their own (one row of buttons less in height). The phone keeps its two rows.
+- **Full ATC labels for the map's traffic.** The labels are now the *full* ones of `AtcDisplay.labelLines()`: the second line is the level, the trend arrow and the altitude selected on the autopilot panel in hundreds of feet (`035↑110`), when the aircraft has sent one in the last 2 minutes — the server's existing rule; without one the line is as before.
+- **More heights** — a new chip above the map (off by default, `ms_pilot_map_more`; with *Headwind*, disabled with *Off* and *Tailwind*). The map then writes a wind value at every 200-ft height from 200 to 2 600 ft that has room at the map's zoom, with the height on the value's own line. While the 200-ft heights do not have room side by side, the three of the card (500, 1 000, 2 000 ft) come first and of the others, from the lowest, those that do not stand on a value already placed; when they have room, all thirteen are shown. Nothing new from the server: the values were already in `/api/pilot/finals` (the pieces of the band).
+- **The research banner at the foot of the page.** *Research only — not for flight operations · class …* is now the last element of the full page, under the cards and the map; `size()` leaves its height free under the map, so on a screen where the cards fit it shows without scrolling. The phone's banner stays at the top.
+- **Tests** (a browser on the test server: the 15 real landings on 22L and 8 real departures of 4 December moved to the present, the hour's METAR, simulated test aircraft with simulated selected altitudes).
+  - *In use*: the real answer (`22L ×15`, `22R ×8`); patched answers in the browser with three arrival and two departure runways and with none, at 1920, 1250 and 700 px, dark and light — 20-px type, no overflow, no sideways scroll; phone card unchanged.
+  - *Heights*: one row at 1920, 1250 and 700 px (32 px high; the phone 93 px as before); 7 gives nine table rows, a runway button gives its card, as before.
+  - *Labels*: `TST2A / 028↓030 / 14 A320`, `TST7D / 034↑110 / 21 B738`, level flight `360 360`.
+  - *More heights* at 1920 × 1080: off — the three values; on — five (500, 1 000, 1 400, 2 000, 2 400 ft); one zoom step — six; two steps — all thirteen in view; no two values overlap at any step; every value equals the API's median of its height; Crosswind off drops the crosswind; Tailwind one value and the chip disabled; Wind off none; a reload keeps the choice. On the smallest map (window 1250 px) four to six values, none overlapping.
+  - *Banner*: the last element at 1100, 1366 and 1920 px; at 1920 × 1080 the page does not scroll and the banner ends 16 px above the window's lower edge; it follows the Aircraft class.
+  - Reruns of the earlier tests on the final code: the order of the cards (full page and phone), the Traffic steps and requests, the map's values against the card's, chips, tabs and eight widths — as before. No page errors.
+- **Documentation**: README (the Pilot page section); `doc/Mobile_User_Guide.pdf` **2.00** (77 pages, 23 Dec 2026 — the Pilot section's full-site part: *In use*, the Heights row, the selected altitude in the traffic labels, a paragraph *More heights* with a new figure, the banner's place; the two pictures of the page retaken — the aircraft in the pictures are simulated test aircraft, named so in the captions); `doc/guides.md`.
+
 ## v.22122026 — 2026-12-22 (Pilot page on the full site: Windshear and Wind on final moved up, a short boundary-layer card, live traffic with ATC labels on the approach map; evening: In use under the METAR)
 
 ### Pilot page (full site): *In use* right under the METAR (evening; `static/js/app_pilot.js`)
