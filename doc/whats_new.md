@@ -10,7 +10,11 @@ development (v.DDMMYYYY). The full technical history is in CHANGELOG.md.
 - **More heights on the approach map.** A new **More heights** chip above the map (off by default). With it the map writes the head/tailwind and crosswind at every 200 ft from 200 to 2 600 ft that fits at the zoom — five values on the whole view of a full-HD screen, all thirteen after zooming in two steps on a final. Values never overlap; zoom in for more.
 - **Selected altitude in the traffic labels.** The map's aircraft labels are now the full ATC labels: after the level and its arrow comes the altitude selected on the autopilot panel, when the aircraft sends it (*035↑110*).
 - **The research banner** of the full page is now at the foot of the page, under the cards and the map.
-- **Mobile guide 2.00** (User guides) — describes these, with a new picture of *More heights*.
+- **Turbulence and go-arounds in the In use card** (later the same day). On *Now* the EDR median and highest and the go-arounds are now in the **In use · turbulence** card under the METAR, not in a card of their own at the foot of the view.
+- **Phone app: *Now* of the Pilot view follows the full page** (later the same day). The same order — METAR, In use · turbulence, Windshear, Wind on final, Boundary layer — with the large *In use* card and the short boundary-layer card (the explanations are under *What these mean*).
+- **Phone app: the approach map under the cards of *Now*** (later the same day). The same map as on the full Pilot page — wind band, values, turbulence, More heights and the Traffic button — as wide as the screen. Pinch or tap + to zoom; a finger on the map moves the map, so scroll the view from the cards.
+- **Wind values keep inside the map**: on a small map they move to the other side of the final when they would be cut at the edge.
+- **Mobile guide 2.01** (User guides) — describes all of these, with new pictures of *More heights* and of the phone's *Now*.
 
 ## v.22122026 — Pilot page (full site): Windshear and Wind on final moved up, a shorter boundary-layer card, live traffic on the approach map
 

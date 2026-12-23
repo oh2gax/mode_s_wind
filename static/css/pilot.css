@@ -142,6 +142,15 @@
   .pl-map { display: flex; flex-direction: column; flex: 1 0 420px; min-width: 420px; position: sticky; top: 0; height: 600px;
             border: 1px solid var(--border); border-radius: 6px; background: var(--bg-1); overflow: hidden; }
 }
+/* the phone's approach map under the cards of Now (from 2026-12-23): as wide as the screen, about square */
+.pl-map.pl-map-ph { display: flex; flex-direction: column; position: static; height: auto; min-width: 0; margin-top: 8px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--bg-1); overflow: hidden; }
+.pl-map.pl-map-ph[hidden] { display: none; }
+.pl-map-ph .pl-map-wrap { flex: none; height: min(100vw, 62vh); min-height: 300px; }
+.pl-map-ph .pl-map-bar { padding: 8px 10px; }
+.pl-map-ph .plm-chips button { min-height: 32px; }
+.pl-map-ph .pl-map-foot { max-height: none; overflow: visible; padding: 8px 10px 9px; }
+.pl-map-ph .plm-rwb { min-width: 0; }
 .pl-map-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
 .pl-map-bar .t { font-size: 14px; color: var(--text-1); }
 .pl-map-sub { color: var(--text-3); font-size: 12px; margin-right: auto; }
@@ -193,7 +202,7 @@
 .plm-ki i.l { height: 4px; }
 .plm-res { color: #f59e0b; }
 [data-theme="light"] .plm-res { color: #b45309; }
-@media (max-width: 1700px) { .plm-key > div:not(.plm-res) { display: none; } }   /* a smaller map: no colour key under it (the chips' tooltips have the colours) */
+@media (max-width: 1700px) { .pl-map:not(.pl-map-ph) .plm-key > div:not(.plm-res) { display: none; } }   /* a smaller map: no colour key under it (the chips' tooltips have the colours) */
 .apl-wide .apl-svg { max-width: 680px; max-height: 620px; display: block; margin: 0 auto; }
 .apl-wide .apl-seg, .apl-wide .apl-warn, .apl-wide .apl-srch, .apl-wide .apl-back, .apl-wide .apl-pad, .apl-wide .apl-pre { grid-column: 1 / -1; }
 .apl-wide .apl-seg, .apl-wide .apl-srch, .apl-wide .apl-back, .apl-wide .apl-warn { margin-top: 0; }
@@ -213,11 +222,14 @@
 /* the full page (from 2026-12-23): the Heights buttons on the row of the runway buttons, after a gap */
 .apl-wide .apl-nrwy > span.sp { flex: 0 0 14px; }
 /* the full page's In use card (from 2026-12-23): runway names in boxes, counts in large type */
-.apl-iu { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; }
-.apl-iu > div { display: flex; align-items: center; gap: 16px; min-width: 0; }
-.apl-iu small { flex: 0 0 78px; font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
-.apl-iu .its { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-width: 0; }
-.apl-iu .it { display: inline-flex; align-items: center; gap: 8px; }
+.apl-iuw { display: flex; flex-wrap: wrap; gap: 10px 40px; }                 /* the runways, then (from the same evening) the turbulence and go-arounds */
+.apl-iu { display: flex; flex-wrap: wrap; gap: 8px 30px; min-width: 0; }
+.apl-iu > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }      /* a caption with its values under it */
+.apl-iu small { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+.apl-iu .its { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; min-width: 0; }
+.apl-iu i { font-style: normal; font-size: 13px; color: var(--text-2); margin-left: -8px; }
+.apl-iug { margin-top: 6px; }
+.apl-iu .it { display: inline-flex; align-items: baseline; gap: 8px; }
 .apl-iu .rw { min-width: 54px; padding: 2px 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-2); font-size: 20px; line-height: 1.3; text-align: center; font-variant-numeric: tabular-nums; }
 .apl-iu .n { font-size: 20px; line-height: 1.3; font-variant-numeric: tabular-nums; }
 /* GNSS: the area selector (from 2026-11-11) */
@@ -241,6 +253,15 @@
 .apl-blr.apl-blk-strong .v:nth-child(2) b { color: #fb923c; }
 [data-theme="light"] .apl-blr.apl-blk-moderate .v:nth-child(2) b { color: #b45309; }
 [data-theme="light"] .apl-blr.apl-blk-strong .v:nth-child(2) b { color: #c2410c; }
+/* the phone (from 2026-12-23): the name on a line of its own, the figures under the values */
+.app-pilot .apl-blw { grid-template-columns: max-content 1fr; gap: 2px 18px; }
+.app-pilot .apl-blr .n { grid-column: 1 / -1; margin-top: 7px; }
+.app-pilot .apl-blr:first-child .n { margin-top: 0; }
+.app-pilot .apl-blr .d { grid-column: 1 / -1; line-height: 1.5; }
+.app-pilot .apl-blr .d:empty { display: none; }
+.app-pilot .apl-blr.apl-bl-none .n { grid-column: 1; }
+.app-pilot .apl-blr.apl-bl-none .v.w { grid-column: 2; margin-top: 7px; }
+.app-pilot .apl-blr.apl-bl-none:first-child .v.w { margin-top: 0; }
 .apl-more { margin-top: 8px; }
 .apl-more summary { cursor: pointer; font-size: 12px; color: var(--text-3); }
 .apl-more summary:hover { color: var(--text-1); }

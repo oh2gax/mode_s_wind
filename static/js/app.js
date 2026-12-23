@@ -2233,7 +2233,9 @@
     setView('wx');
   }
   if (VIEWS.pilot) window.AppPilot.init({ sub: t => { if (view === 'pilot') $('app-sub').textContent = t; },
-                                          wx: wxPreset, wxSaved: () => lsGet('ms_app_pilot_wxsave', null) != null });
+                                          wx: wxPreset, wxSaved: () => lsGet('ms_app_pilot_wxsave', null) != null,
+                                          // the approach map under Now (from 2026-12-23): the loaders of Leaflet, the ATC labels and the map's script
+                                          loadLeaflet, loadAtc, mapJs: typeof APP_PILOTMAP_JS !== 'undefined' ? APP_PILOTMAP_JS : null });
 
   async function openStats() {
     $('app-sub').textContent = `last ${stWinTxt(ST.win)}`;

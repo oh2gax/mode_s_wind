@@ -358,6 +358,9 @@
     <div id="apl-ban" class="apl-ban">Research only — not for flight operations</div>
     <div id="apl-tabs" class="apl-tabs" role="group" aria-label="Pilot view"></div>
     <div id="apl-body" class="apl-body"></div>
+    <!-- the approach map under the cards of Now (from 2026-12-23): the full Pilot page's map,
+         static/js/pilot_map.js, loaded with Leaflet when Now is first opened (app_pilot.js) -->
+    {% set plm_phone = true %}{% include '_pilot_map.html' %}
     <div class="app-small am-disc">Research data — what the aircraft before you measured at EFHK, from their own Mode S replies, with the MEPS model of MET Norway and the observations of the FMI (open data, CC BY 4.0). Not an official briefing and not for flight operations: use the ATIS / METAR, TAF, NOTAMs and the official weather briefing. Shown to users with the Pilot right.</div>
   </section>
   {% endif %}
@@ -899,6 +902,8 @@
   const APP_CHART_JS = "https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js";
   // the ATC map style of the ILS map (from 2026-10-30): loaded after Leaflet when chosen
   const APP_ATC_JS = "{{ url_for('static', filename='js/atc_display.js') }}";
+  {% if pilot_view %}// the Pilot view's approach map under Now (from 2026-12-23): loaded after Leaflet and atc_display.js
+  const APP_PILOTMAP_JS = "{{ url_for('static', filename='js/pilot_map.js') }}";{% endif %}
   // the Weather view (from 2026-10-30): loaded with Leaflet when first opened
   const APP_WXLAYER_JS = "{{ url_for('static', filename='js/wx_layer.js') }}";
   const APP_WX_JS = "{{ url_for('static', filename='js/app_wx.js') }}";

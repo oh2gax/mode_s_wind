@@ -164,18 +164,23 @@
   function renderNow() {
     const d = D.now;
     if (!d) return `<div class="apl-dim apl-pad">${ERR.now || 'Loading…'}</div>`;
-    const cnt = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<b>${esc(k)}</b> ×${v}`).join(' · ') || '—';
-    // The cards are built by name and then put in order: the phone as before (METAR, boundary
-    // layer, in use, wind on final, windshear, turbulence); the full page from 2026-12-22
-    // METAR, in use, windshear, wind on final, boundary layer (in its short form), turbulence
-    const P = { metar: metarCard(d.metar), bl: d.bl ? (OPT.wide ? blCardWide(d.bl, d.metar) : blCard(d.bl, d.metar)) : '' };
-    // the full page (from 2026-12-23): the runway names in boxes and the counts in large type,
-    // arrivals on the left half of the card and departures on the right
+    // The cards are built by name and then put in order — from 2026-12-23 the same on the phone
+    // and on the full page: METAR, in use with the turbulence and the go-arounds, windshear, wind
+    // on final, boundary layer (the short card).  On the phone the approach map follows the cards.
+    const P = { metar: metarCard(d.metar), bl: d.bl ? blCardWide(d.bl, d.metar) : '' };
+    // In use (from 2026-12-23): the runway names in boxes and the counts in large type; beside
+    // them — the same evening — the window's EDR median and highest and the go-arounds, which
+    // were a card of their own at the foot of the view
     const iu = o => { const e = Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
       return e.length ? e.map(([k, v]) => `<span class="it"><b class="rw">${esc(k)}</b><span class="n">×${v}</span></span>`).join('') : '<span class="n apl-dim">—</span>'; };
-    P.inuse = OPT.wide
-      ? card('In use', `last ${S.min} min`, `<div class="apl-iu"><div><small>Arrivals</small><span class="its">${iu(d.arr)}</span></div><div><small>Departures</small><span class="its">${iu(d.dep)}</span></div></div>`)
-      : card('In use', `last ${S.min} min`, `<div class="apl-note">Arrivals ${cnt(d.arr)} &nbsp;&nbsp; Departures ${cnt(d.dep)}</div>`);
+    const E = d.edr || {}, ga = d.ga || [];
+    const tv = (cap, v, word, cls) => `<div><small>${cap}</small><span class="its"><span class="n${cls ? ' ' + cls : ''}">${v}</span>${word ? `<i>${word}</i>` : ''}</span></div>`;
+    P.inuse = card('In use · turbulence', `last ${S.min} min · ${E.n || 0} with EDR`,
+      `<div class="apl-iuw"><div class="apl-iu"><div><small>Arrivals</small><span class="its">${iu(d.arr)}</span></div><div><small>Departures</small><span class="its">${iu(d.dep)}</span></div></div>`
+      + `<div class="apl-iu apl-iu2">${tv('EDR median', E.med != null ? E.med.toFixed(2) : '—', E.med != null ? edrName(E.med) : '')}`
+      + `${tv('EDR highest', E.max != null ? E.max.toFixed(2) : '—', E.max != null ? edrName(E.max) : '', E.max >= 0.2 ? 'apl-xh' : '')}`
+      + `${tv('Go-arounds', String(ga.length), '', ga.length ? 'apl-xh' : '')}</div></div>`
+      + (ga.length ? `<div class="apl-sm apl-iug">Go-around${ga.length > 1 ? 's' : ''}: ${ga.map(g => `${hm(g.t)} ${esc(g.rwy || '')} ${esc(g.ty || '')}${g.alt != null ? ' · ' + num(g.alt) + ' ft' : ''}`).join(' · ')}</div>` : ''));
     let out = [];
     // the runways of the wind on final: Auto (the runways in use) or the pilot's own choice
     const all = d.runways || ['04L', '04R', '22L', '22R', '15', '33'], chosen = d.chosen || [];
@@ -203,75 +208,15 @@
         + `<div class="apl-dim apl-sm">Research levels from the aircraft's own data; heights ft above the runway.</div>`
       : '<div class="apl-ok">No windshear reports.</div>'));
     P.ws = out.join('');
-    out = [];
-    const E = d.edr || {};
-    out.push(card('Turbulence · go-arounds', `${E.n || 0} flights with EDR`, big([
-      [E.med != null ? E.med.toFixed(2) : '—', 'EDR median' + (E.med != null ? ' · ' + edrName(E.med) : '')],
-      [E.max != null ? E.max.toFixed(2) : '—', 'EDR highest' + (E.max != null ? ' · ' + edrName(E.max) : ''), E.max >= 0.2 ? 'apl-xh' : ''],
-      [String((d.ga || []).length), 'go-arounds', (d.ga || []).length ? 'apl-xh' : '']])
-      + ((d.ga || []).length ? `<div class="apl-sm">${d.ga.map(g => `${hm(g.t)} ${esc(g.rwy || '')} ${esc(g.ty || '')}${g.alt != null ? ' · ' + num(g.alt) + ' ft' : ''}`).join(' · ')}</div>` : '')));
-    P.turb = out.join('');
-    return (OPT.wide ? ['metar', 'inuse', 'ws', 'wof', 'bl', 'turb'] : ['metar', 'bl', 'inuse', 'wof', 'ws', 'turb']).map(k => P[k]).join('');
+    return ['metar', 'inuse', 'ws', 'wof', 'bl'].map(k => P[k]).join('');
   }
   const edrName = e => e < 0.1 ? 'smooth' : e < 0.2 ? 'light' : e < 0.45 ? 'moderate' : 'severe';
 
   // Boundary layer now (from 2026-11-08): the surface inversion and the low-level jet of the
   // last 60 min of flights (else the last full hour), heights ft MSL → above the airport
   const APT_ELEV = 179;
-  function blCard(b, m) {
-    const note = b.src === 'now' ? 'last 60 min of flights' : `${hm(b.hour)}–${hm(b.hour + 3600)} UTC`;
-    const agl = ft => num(Math.max(0, Math.round((ft - APT_ELEV) / 100) * 100));
-    const dir = v => String(Math.round(v)).padStart(3, '0');
-    const body = [];
-    const inv = b.inv;
-    if (inv) {
-      const k = inv.dT >= 5 ? 'strong' : inv.dT >= 2 ? 'moderate' : 'weak';
-      body.push(`<div class="apl-blinv apl-bl-${k}"><b>Surface inversion +${inv.dT.toFixed(1)} K</b> <span>${k}</span> — up to about <b>${agl(inv.top)} ft</b> above the airport</div>`);
-      const ch = [];
-      if (b.tt != null && b.warm) ch.push(`Temperature <b>${Math.round(b.tt)} °C</b> at the surface → <b>${b.warm[1] > 0 ? '+' : ''}${b.warm[1].toFixed(1)} °C</b> at ${agl(b.warm[0])} ft`);
-      if (b.wtop) ch.push(`Wind <b>${m && m.wspd != null ? (m.wdir == null ? 'VRB' : dir(m.wdir)) + '/' + pad(m.wspd) : '—'}</b> at the surface → <b>${dir(b.wtop[2])}/${pad(b.wtop[1])}</b> kt at ${agl(b.wtop[0])} ft`);
-      // the hours before (stored, newest last) that had an inversion without a break
-      const run = [];
-      for (let i = (b.hist || []).length - 1; i >= 0 && b.hist[i][1]; i--) run.unshift(b.hist[i]);
-      if (run.length) ch.push(`Since <b>${hm(run[0][0])} UTC</b>${run.length >= (b.hist || []).length ? ' or earlier' : ''} · `
-        + run.map(x => `${hm(x[0]).slice(0, 2)}h +${x[1].toFixed(1)}`).join(' → ') + ` → now <b>+${inv.dT.toFixed(1)}</b> K`);
-      else if ((b.hist || []).length) ch.push('<b>New</b> — none in the last full hour');
-      if (ch.length) body.push(`<div class="apl-chips">${ch.map(x => `<span>${x}</span>`).join('')}</div>`);
-      body.push(`<div class="apl-note apl-sm">Cold, stable air near the ground: usually smooth below the top, but the wind can change quickly through it — expect a headwind or tailwind change near ${agl(inv.top)} ft on the approach and the climb-out, and warmer air above it.</div>`);
-    } else if (b.known) {
-      body.push('<div class="apl-ok">No surface inversion.</div>');
-    } else {
-      body.push('<div class="apl-dim">Not enough flights in the last hour to tell.</div>');
-    }
-    // inversion aloft (from 2026-11-09): a rise of >= 1 K over >= 400 ft above the surface zone
-    const al = b.aloft;
-    if (al) {
-      body.push(`<div class="apl-blinv apl-bl-${al.k}"><b>Inversion aloft +${al.dT.toFixed(1)} K</b> <span>${al.k}</span> — from about <b>${agl(al.base)} ft</b> to ${al.end ? 'at least ' : 'about '}<b>${agl(al.top)} ft</b> above the airport</div>`);
-      const ch = [];
-      const sg = v => (v > 0 ? '+' : '') + v.toFixed(1);
-      ch.push(`Temperature <b>${sg(al.tb)} °C</b> at ${agl(al.base)} ft → <b>${sg(al.tt)} °C</b> at ${agl(al.top)} ft`);
-      if (al.wb && al.wa) ch.push(`Wind <b>${dir(al.wb[2])}/${pad(al.wb[1])}</b> below → <b>${dir(al.wa[2])}/${pad(al.wa[1])}</b> kt above${al.dv != null ? ` · change <b>${al.dv} kt</b>` : ''}`);
-      const run = [];
-      for (let i = (b.hist || []).length - 1; i >= 0 && b.hist[i][2]; i--) run.unshift(b.hist[i]);
-      if (run.length) ch.push(`Since <b>${hm(run[0][0])} UTC</b>${run.length >= (b.hist || []).length ? ' or earlier' : ''} · `
-        + run.map(x => `${hm(x[0]).slice(0, 2)}h +${x[2].toFixed(1)}`).join(' → ') + ` → now <b>+${al.dT.toFixed(1)}</b> K`);
-      else if ((b.hist || []).length) ch.push('<b>New</b> — none in the last full hour');
-      body.push(`<div class="apl-chips">${ch.map(x => `<span>${x}</span>`).join('')}</div>`);
-      let t = `Warmer, stable air on top of cooler air: haze and low cloud are often trapped below it and the air above is smoother, but the wind can change and some turbulence is common across it${al.dv != null && al.dv >= 10 ? ` — here the wind changes by about ${al.dv} kt` : ''}.`;
-      if (al.end) t += ` The warming goes on to the top of this hour’s data (${num(b.ttop)} ft MSL), so the layer may reach higher.`;
-      if (al.warm0) t += ' <b>A warm layer above 0 °C over air below 0 °C:</b> rain or drizzle from it can be supercooled in the colder air below — a risk of icing there.';
-      body.push(`<div class="apl-note apl-sm">${t}</div>`);
-    } else if (b.known && b.ttop != null && b.ttop >= 2000) {
-      body.push(`<div class="apl-ok">No inversion aloft up to ${agl(b.ttop)} ft.</div>`);
-    }
-    // how high the hour's bands reach (from 2026-11-10: up to 10 000 ft MSL from the climb-outs)
-    if (al && !al.end && b.ttop != null) body.push(`<div class="apl-dim apl-sm">Temperature data up to ${agl(b.ttop)} ft above the airport in this hour.</div>`);
-    if (b.llj) body.push(`<div class="apl-note apl-sm"><b>Low-level jet ${b.llj.kt} kt from ${dir(b.llj.dir)}°</b> at about ${agl(b.llj.ft)} ft above the airport — the wind falls off above it.</div>`);
-    body.push('<div class="apl-dim apl-sm">From the temperatures and winds the aircraft measured within 25 km; a surface inversion = the air about 300 m (1 000 ft) above the airport more than 0.3 K warmer than the METAR, its top = the top of the warmest layer; an inversion aloft = a rise of at least 1 K over at least 400 ft higher up (data to 10 000 ft MSL when the hour’s climb-outs reach it; above 3 000 ft from the climb-outs only, above 5 000 ft within 40 km). Research only.</div>');
-    return card('Boundary layer', note, body.join(''));
-  }
-
-  // The full page's boundary-layer card (from 2026-12-22): the same data as blCard in a short
+  // The boundary-layer card (the full page from 2026-12-22, the phone from 2026-12-23; before it
+  // a long card of sentences): the data in a short
   // form — one row per thing (surface inversion, inversion aloft, low-level jet) with its
   // strength and heights in large type and one line of figures; the explanations folded
   // under "What these mean".  Heights above the airport.
@@ -319,7 +264,7 @@
       + '<p>' + '<b>Inversion aloft</b>: a rise of at least 1 K over at least 400 ft higher up. Haze and low cloud are often trapped below it and the air above is smoother, but the wind can change and some turbulence is common across it; “or higher” = the warming goes on to the top of the hour’s data. A layer above 0 °C over air below 0 °C: rain or drizzle from it can be supercooled in the colder air below — a risk of icing there.</p>'
       + '<p>' + '<b>Low-level jet</b>: a wind maximum near the ground with weaker wind above it.</p>'
       + '<p>From the temperatures and winds the aircraft measured within 25 km (data to 10 000 ft MSL when the hour’s climb-outs reach it; above 3 000 ft from the climb-outs only, above 5 000 ft within 40 km). Heights above the airport. Research only.</p></div></details>';
-    return card('Boundary layer', note + ' · heights above the airport', `<div class="apl-blw">${rows.join('')}</div>${more}`);
+    return card('Boundary layer', (OPT.wide ? note : note.replace(' of flights', '')) + (OPT.wide ? ' · heights above the airport' : ' · ft above the airport'), `<div class="apl-blw">${rows.join('')}</div>${more}`);
   }
 
   // ── Approach ───────────────────────────────────────────────────────────
@@ -749,13 +694,29 @@
                         gnss: renderGnss, fl: renderFl, map: renderMap }[S.tab] || renderNow)();
     if (keep) { const q = $('apl-q'); q.focus(); try { q.setSelectionRange(pos, pos); } catch (_) { /* */ } }
     sub((SUB[S.tab] || SUB.now)(S.min));
+    mapSync();
+  }
+  // The phone's approach map under the cards of Now (from 2026-12-23; static/js/pilot_map.js, the
+  // full page's map): Leaflet, atc_display.js and the map's script are loaded when Now is first
+  // shown, then the map is shown on Now and hidden on the other tabs.  The full page starts its own.
+  let mapLoading = null;
+  function mapSync() {
+    if (OPT.wide || !OPT.mapJs || !$('pl-map')) return;
+    const want = () => on && S.tab === 'now';
+    if (typeof PilotMap !== 'undefined') { PilotMap.show(want()); return; }
+    if (!want() || mapLoading) return;
+    mapLoading = OPT.loadLeaflet().then(() => OPT.loadAtc().catch(() => { /* the map works without the traffic labels */ }))
+      .then(() => new Promise((ok, fail) => { const sc = document.createElement('script'); sc.src = OPT.mapJs; sc.onload = ok; sc.onerror = fail; document.head.appendChild(sc); }))
+      .then(() => { PilotMap.init(); PilotMap.show(want()); })
+      .catch(() => { mapLoading = null; });
   }
 
   function init(o) {
     if (o && o.sub) sub = o.sub;
     if (inited) return;
     inited = true;
-    if (o) { OPT.wide = !!o.wide; OPT.wx = o.wx || null; if (o.wxSaved) OPT.wxSaved = o.wxSaved; }
+    if (o) { OPT.wide = !!o.wide; OPT.wx = o.wx || null; if (o.wxSaved) OPT.wxSaved = o.wxSaved;
+             OPT.loadLeaflet = o.loadLeaflet; OPT.loadAtc = o.loadAtc; OPT.mapJs = o.loadLeaflet && o.loadAtc ? o.mapJs : null; }
     if (OPT.wide) $('v-pilot').classList.add('apl-wide');
     $('apl-tabs').innerHTML = Object.entries(TABS).map(([k, t]) => `<button type="button" data-tab="${k}">${t}</button>`).join('');
     const c = $('app-pilot-class'), w = $('app-pilot-min');
@@ -817,7 +778,7 @@
     });
   }
   function show() { on = true; render(); load(); }
-  function hide() { on = false; }
+  function hide() { on = false; mapSync(); }
   function refresh() { if (on && S.tab !== 'fl' && S.tab !== 'map') load(); }
   function layout() { if (on) render(); }
   window.AppPilot = { init, show, hide, refresh, layout };

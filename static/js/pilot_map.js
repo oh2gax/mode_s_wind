@@ -22,6 +22,9 @@
  * with leader lines kept apart from each other and from the wind values.
  * Independent of the tabs; it follows the Window select (#app-pilot-min) and refreshes
  * once a minute while the page is visible.
+ * The phone view (/app, from 23 Dec 2026): the same map under the cards of the Pilot view's Now
+ * tab (markup web/templates/_pilot_map.html, class pl-map-ph); loaded by app_pilot.js with
+ * Leaflet and atc_display.js when the tab is first opened, shown and hidden with show().
  * Research data — not for flight operations.
  */
 const PilotMap = (() => {
@@ -63,6 +66,9 @@ const PilotMap = (() => {
   const minutes = () => { const v = parseInt(($('app-pilot-min') || {}).value || lsGet('ms_app_pilot_min', '60'), 10); return [30, 60, 120].includes(v) ? v : 60; };
   const perTxt = m => m === 120 ? '2 h' : m + ' min';
   const shown = () => { const el = $('pl-map'); return !!el && el.offsetWidth > 0; };
+  // the phone view (from 2026-12-23): the same map under the cards of the Now tab, as wide as the
+  // screen; app_pilot.js shows and hides it (show()), its height comes from pilot.css
+  const PH = () => { const el = $('pl-map'); return !!el && el.classList.contains('pl-map-ph'); };
 
   // ── geometry (as the Windshear page's band: the piece lies on the drawn final) ──
   const brg = (a, b) => (Math.atan2(Math.sin((b[1] - a[1]) * RAD) * Math.cos(b[0] * RAD),
@@ -117,7 +123,8 @@ const PilotMap = (() => {
       L.DomEvent.on(a, 'click', e => { L.DomEvent.stop(e); home(); }); L.DomEvent.disableClickPropagation(c); return c; } });
     map.addControl(new Home());
     home();
-    map.on('zoomend', () => { drawBase(); drawData(); });      // the values and names stand a number of pixels from the lines
+    map.on('zoomend', drawBase);                               // the values and names stand a number of pixels from the lines
+    map.on('moveend', drawData);                               // (also after a zoom) the values keep inside the map's edges
     map.on('movestart zoomstart', () => { if (!auto) moved = true; });
   }
   function home() {
@@ -171,9 +178,27 @@ const PilotMap = (() => {
       const ppn = 1 / pxNm(), one = ppn < 34, tiny = ppn < 21;
       for (const rw of R) {
         const ln = finalLine(rw), at = d => dest(ln.o, ln.brg, d - ln.d0);
-        const side = (rw.hdg + (/L$/.test(rw.rwy) ? -90 : 90) + 360) % 360;      // the outer side of a pair of parallel finals
-        const sx = Math.sin(side * RAD), edge = Math.abs(sx) < 0.35 ? 'c' : sx > 0 ? 'e' : 'w';
         const o1 = one || (S.more && !tw);                      // More heights: the height on the value's line, to fit more of them
+        const outer = (rw.hdg + (/L$/.test(rw.rwy) ? -90 : 90) + 360) % 360;     // the outer side of a pair of parallel finals
+        const edgeOf = sd => { const sx = Math.sin(sd * RAD); return Math.abs(sx) < 0.35 ? 'c' : sx > 0 ? 'e' : 'w'; };
+        // The values stand on the outer side — unless they would run over the map's edge there and
+        // fit better on the other side (a small map, the phone: from 2026-12-23).  Checked for the
+        // three heights of the card that are inside the map, with the text's width estimated.
+        const sz = map.getSize();
+        const cut = sd => {
+          const eg = edgeOf(sd); let n = 0;
+          for (const h of (D.fin.labels || [])) {
+            const v = rw.h[String(h)]; if (!v) continue;
+            const p = map.latLngToContainerPoint(dest(at(h / FT_PER_NM), sd, off));
+            if (p.y < 0 || p.y > sz.y || p.x < 0 || p.x > sz.x) continue;
+            const w = (kt(v[0]).length + (S.xw ? 3 + xwTxt(v[1]).length : 0)) * (tiny ? 8 : 9.2) + 10 + (o1 ? (ft(h).length + 3) * 6.2 + 6 : 0);
+            const x0 = eg === 'e' ? p.x : eg === 'w' ? p.x - w : p.x - w / 2;
+            if (x0 < 2 || x0 + w > sz.x - 2) n++;
+          }
+          return n;
+        };
+        const side = edgeOf(outer) !== 'c' && cut(outer) > cut((outer + 180) % 360) ? (outer + 180) % 360 : outer;
+        const edge = edgeOf(side);
         const lbl = (h, v, col) => L.marker(dest(at(h / FT_PER_NM), side, off), { interactive: false, keyboard: false,
           icon: L.divIcon({ className: `plm-lbl plm-lbl-${edge}${o1 ? ' one' : ''}${tiny ? ' tiny' : ''}`, iconSize: [170, o1 ? 22 : 34], iconAnchor: [edge === 'e' ? 0 : edge === 'w' ? 170 : 85, 11],
             html: `<span style="color:${ink};border-color:${col}">${kt(v[0])}${S.xw ? ` \u00b7 ${xwTxt(v[1])}` : ''}</span><small>${ft(h)} ft</small>` }) }).addTo(lbls);
@@ -408,6 +433,7 @@ const PilotMap = (() => {
   function size() {
     const el = $('pl-map'), sc = $('v-pilot');
     if (!el || !sc) return;
+    if (PH()) { if (map) { if (moved) map.invalidateSize({ pan: false }); else home(); } return; }
     if (window.innerWidth < MIN_W) return;
     // as tall as the page below the tab bar, less the research banner at the page's foot (from
     // 2026-12-23), so the whole map and the banner show without scrolling when the cards fit
@@ -418,7 +444,7 @@ const PilotMap = (() => {
     if (map) { if (moved) map.invalidateSize({ pan: false }); else home(); }
   }
   async function start() {
-    if (started || !window.L || !$('plm-map') || window.innerWidth < MIN_W) return;
+    if (started || !window.L || !$('plm-map') || (PH() ? !shown() : window.innerWidth < MIN_W)) return;
     started = true;
     size();
     initMap();
@@ -454,5 +480,16 @@ const PilotMap = (() => {
     chips(); trSync();
     start();
   }
-  return { init, home, _state: () => ({ S, D, T, started, shown: trShown().length }) };
+  // the phone: the map belongs to the Now tab — shown, started (the first time) or brought up to
+  // date when the tab opens, hidden on the other tabs (nothing is fetched while it is hidden)
+  function show(v) {
+    const el = $('pl-map');
+    if (!el || !PH()) return;
+    const was = !el.hidden;
+    el.hidden = !v;
+    if (!v) return;
+    if (!started) start();
+    else if (!was) { size(); load(); loadTraffic(); }
+  }
+  return { init, home, show, _state: () => ({ S, D, T, started, shown: trShown().length }) };
 })();
