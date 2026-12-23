@@ -7,7 +7,14 @@ notes of the latest versions are in `doc/whats_new.md` (the **What's new** windo
 
 ---
 
-## v.23122026 — 2026-12-23 (Pilot page on the full site: In use in large type, Heights beside the runway buttons, full traffic labels, More heights on the map, the research banner at the foot of the page; later the same day: turbulence and go-arounds in the In use card, the phone's Now follows the full page and gets the approach map; evening: fix for wind values on top of each other)
+## v.23122026 — 2026-12-23 (Pilot page on the full site: In use in large type, Heights beside the runway buttons, full traffic labels, More heights on the map, the research banner at the foot of the page; later the same day: turbulence and go-arounds in the In use card, the phone's Now follows the full page and gets the approach map; evening: fix for wind values on top of each other, the banner at the foot on the phone, EDR figures in colour)
+
+### Pilot view: the banner at the foot on the phone too; the EDR figures in the scale's colours (evening; `web/templates/app.html`, `static/js/app_pilot.js`, `static/css/pilot.css`)
+
+- **The research banner at the foot of the phone's Pilot view.** *Research only — not for flight operations · class …* is now the last element of the phone view as well — under the cards, the map (on *Now*) and the note on the data — on every tab, as on the full page; the tabs are the first thing under the top bar.
+- **EDR figures in colour** (the *In use · turbulence* card, full page and phone). The EDR median and highest and their words are in the colours of the turbulence scale — smooth green, light yellow, moderate orange, severe red (`.apl-e-s` / `-l` / `-m` / `-x`; the colours of the map's turbulence lines, darker tones in the light theme; moderate and severe bold). Go-arounds: `0` green, any orange. Before, only a moderate or severe highest value and a go-around were amber.
+- **Tests** (a browser on the test server): on the phone the banner is the last element and the tabs the first on Now, Approach and Aloft, with the aircraft class in it; the real answer and four patched ones in the browser (light 0.08 / 0.15, moderate 0.12 / 0.31 with a go-around, severe 0.22 / 0.52, no EDR) on the full page and the phone, dark and light — each figure and its word in the colour of its class, `—` uncoloured; the phone's order, map, Traffic and tab-change test rerun after the banner's move, as before; no page errors.
+- **Documentation**: README; `doc/Mobile_User_Guide.pdf` **2.03** (78 pages — the banner's place, the colours; the four phone pictures of *Now* and the full page's picture retaken); `doc/guides.md`.
 
 ### Fix: the approach map's wind values stood on each other when two finals had values (evening; `static/js/pilot_map.js`, `static/css/pilot.css`)
 

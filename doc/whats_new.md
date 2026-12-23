@@ -15,7 +15,9 @@ development (v.DDMMYYYY). The full technical history is in CHANGELOG.md.
 - **Phone app: the approach map under the cards of *Now*** (later the same day). The same map as on the full Pilot page — wind band, values, turbulence, More heights and the Traffic button — as wide as the screen. Pinch or tap + to zoom; a finger on the map moves the map, so scroll the view from the cards.
 - **Wind values keep inside the map**: on a small map they move to the other side of the final when they would be cut at the edge.
 - **Fixed** (evening): on the phone's approach map the wind values of two finals in use at once — e.g. 04L and 04R — were drawn on top of each other. They are now kept apart: on a small map the height goes under the value, and values never move towards a parallel final that has its own.
-- **Mobile guide 2.02** (User guides) — describes all of these, with new pictures of *More heights* and of the phone's *Now*.
+- **EDR figures in colour** (evening): in the *In use · turbulence* card the EDR median and highest are now in the colours of the turbulence scale — smooth green, light yellow, moderate orange, severe red — on the full page and in the phone app. No go-arounds is green, any go-around orange.
+- **Phone app: the research banner at the foot of the Pilot view** (evening), as on the full page; the tabs are now right under the top bar.
+- **Mobile guide 2.03** (User guides) — describes all of these, with new pictures of *More heights* and of the phone's *Now*.
 
 ## v.22122026 — Pilot page (full site): Windshear and Wind on final moved up, a shorter boundary-layer card, live traffic on the approach map
 

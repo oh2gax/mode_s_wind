@@ -174,12 +174,16 @@
     const iu = o => { const e = Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
       return e.length ? e.map(([k, v]) => `<span class="it"><b class="rw">${esc(k)}</b><span class="n">×${v}</span></span>`).join('') : '<span class="n apl-dim">—</span>'; };
     const E = d.edr || {}, ga = d.ga || [];
-    const tv = (cap, v, word, cls) => `<div><small>${cap}</small><span class="its"><span class="n${cls ? ' ' + cls : ''}">${v}</span>${word ? `<i>${word}</i>` : ''}</span></div>`;
+    // the EDR figures and their words in the colours of the scale (from the evening of 2026-12-23):
+    // smooth green, light yellow, moderate orange, severe red — the map's turbulence lines; no
+    // go-arounds green, any orange (yellow is the scale's light turbulence)
+    const ec = e => e == null ? '' : 'apl-e-' + (e < 0.1 ? 's' : e < 0.2 ? 'l' : e < 0.45 ? 'm' : 'x');
+    const tv = (cap, v, word, cls) => `<div><small>${cap}</small><span class="its"><span class="n${cls ? ' ' + cls : ''}">${v}</span>${word ? `<i${cls ? ` class="${cls}"` : ''}>${word}</i>` : ''}</span></div>`;
     P.inuse = card('In use · turbulence', `last ${S.min} min · ${E.n || 0} with EDR`,
       `<div class="apl-iuw"><div class="apl-iu"><div><small>Arrivals</small><span class="its">${iu(d.arr)}</span></div><div><small>Departures</small><span class="its">${iu(d.dep)}</span></div></div>`
-      + `<div class="apl-iu apl-iu2">${tv('EDR median', E.med != null ? E.med.toFixed(2) : '—', E.med != null ? edrName(E.med) : '')}`
-      + `${tv('EDR highest', E.max != null ? E.max.toFixed(2) : '—', E.max != null ? edrName(E.max) : '', E.max >= 0.2 ? 'apl-xh' : '')}`
-      + `${tv('Go-arounds', String(ga.length), '', ga.length ? 'apl-xh' : '')}</div></div>`
+      + `<div class="apl-iu apl-iu2">${tv('EDR median', E.med != null ? E.med.toFixed(2) : '—', E.med != null ? edrName(E.med) : '', ec(E.med))}`
+      + `${tv('EDR highest', E.max != null ? E.max.toFixed(2) : '—', E.max != null ? edrName(E.max) : '', ec(E.max))}`
+      + `${tv('Go-arounds', String(ga.length), '', ga.length ? 'apl-e-m' : 'apl-e-s')}</div></div>`
       + (ga.length ? `<div class="apl-sm apl-iug">Go-around${ga.length > 1 ? 's' : ''}: ${ga.map(g => `${hm(g.t)} ${esc(g.rwy || '')} ${esc(g.ty || '')}${g.alt != null ? ' · ' + num(g.alt) + ' ft' : ''}`).join(' · ')}</div>` : ''));
     let out = [];
     // the runways of the wind on final: Auto (the runways in use) or the pilot's own choice

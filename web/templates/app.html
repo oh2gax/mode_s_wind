@@ -355,13 +355,14 @@
        only (web/rights.py); static/js/app_pilot.js (it writes the tabs), static/css/pilot.css,
        web/api/pilot.py; the same on the full site's Pilot page (/pilot) -->
   <section id="v-pilot" class="app-view app-pilot" hidden>
-    <div id="apl-ban" class="apl-ban">Research only — not for flight operations</div>
     <div id="apl-tabs" class="apl-tabs" role="group" aria-label="Pilot view"></div>
     <div id="apl-body" class="apl-body"></div>
     <!-- the approach map under the cards of Now (from 2026-12-23): the full Pilot page's map,
          static/js/pilot_map.js, loaded with Leaflet when Now is first opened (app_pilot.js) -->
     {% set plm_phone = true %}{% include '_pilot_map.html' %}
     <div class="app-small am-disc">Research data — what the aircraft before you measured at EFHK, from their own Mode S replies, with the MEPS model of MET Norway and the observations of the FMI (open data, CC BY 4.0). Not an official briefing and not for flight operations: use the ATIS / METAR, TAF, NOTAMs and the official weather briefing. Shown to users with the Pilot right.</div>
+    <!-- the research banner: from 2026-12-23 (evening) at the foot of the view, under the cards, the map and the note, as on the full Pilot page -->
+    <div id="apl-ban" class="apl-ban">Research only — not for flight operations</div>
   </section>
   {% endif %}
 
