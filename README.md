@@ -100,9 +100,7 @@ The history of the changes is in [CHANGELOG.md](CHANGELOG.md), the short notes f
 
 ## Special credits
 
-MODE-S Wind stands on the work of two researchers in the Netherlands.
-
-**Siebren de Haan** (KNMI, the Royal Netherlands Meteorological Institute) showed that wind and temperature derived from Mode S EHS radar replies (BDS 5,0 / 6,0) are accurate and dense enough for meteorology, worked out the corrections they need (heading, airspeed, the Mach/TAS temperature) and brought them into numerical weather prediction. The author's own interest in the subject began in 2009 with de Haan's KNMI report below; his first ADS-B receiver had been running since 2006, when all of this was still new.
+**Siebren de Haan** (KNMI, the Royal Netherlands Meteorological Institute) showed that wind and temperature derived from Mode S EHS radar replies (BDS 5,0 / 6,0) are accurate and dense enough for meteorology, worked out the corrections they need (heading, airspeed, the Mach/TAS temperature) and brought them into numerical weather prediction.
 
 - de Haan, S., 2009: *Quality assessment of high resolution wind and temperature observation from ModeS.* KNMI Scientific Report WR 2009-07 (revised 2010), De Bilt. [KNMI publication](https://www.knmi.nl/research/publications/quality-assessment-of-high-resolution-wind-and-temperature-observation-from-modes)
 - de Haan, S., 2011: High-resolution wind and temperature observations from aircraft tracked by Mode-S air traffic control radar. *Journal of Geophysical Research*, 116, D10111. [doi:10.1029/2010JD015264](https://doi.org/10.1029/2010JD015264)
@@ -119,7 +117,7 @@ MODE-S Wind stands on the work of two researchers in the Netherlands.
 - **Finnish Meteorological Institute (FMI)** — the **radiosonde soundings** of Jokioinen (the sonde on the Skew-T, the sonde check and the upper-level calibrations; `collector/sondes.py`) and the national **weather radar composite** (the rain rate every 5 minutes, on the Live Map's weather panel and the phone's Weather view; `web/api/radar.py`). [FMI open data](https://en.ilmatieteenlaitos.fi/open-data)
 - **MET Norway** (the Norwegian Meteorological Institute) — the **MEPS** weather model, the 2.5 km MetCoOp ensemble of the Nordic weather services (the Weather page and maps, the model profile on the Skew-T, the MEPS check, the model at the level on the Wind Map and the Live Map's weather panel; `collector/meps.py`). [thredds.met.no](https://thredds.met.no/)
 
-The same credits are on the web pages' **About** window (from 30 Oct 2026 also the open-data sources).
+The same credits are on the web pages' **About** window, in a shorter form.
 
 ---
 
