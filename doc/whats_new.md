@@ -4,6 +4,12 @@ Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY) and lists what is **New**, what has **Changed** and what is **Fixed**,
 one line each, as things stand at the end of that day. The technical history is in CHANGELOG.md.
 
+## v.25122026 — Shorter What's new; the technical documentation in one file per page
+
+**Changed**
+- What's new is shorter: each version lists what is new, changed and fixed, one line each.
+- The project's technical documentation (README) is split into one file per page, in `doc/tech/`. Nothing changes on the pages.
+
 ## v.23122026 — Pilot view: a simpler Now, more wind heights, the approach map in the phone app
 
 **New**
