@@ -1,113 +1,123 @@
 # What's new in MODE-S Wind
 
 Short notes for users of the web pages, newest first. Each version is one day of
-development (v.DDMMYYYY). The full technical history is in CHANGELOG.md.
+development (v.DDMMYYYY) and lists what is **New**, what has **Changed** and what is **Fixed**,
+one line each, as things stand at the end of that day. The technical history is in CHANGELOG.md.
 
-## v.23122026 — Pilot page (full site): In use in large type, more wind heights on the map, selected altitude in the traffic labels
+## v.23122026 — Pilot view: a simpler Now, more wind heights, the approach map in the phone app
 
-- **In use in large type.** On the full site's Pilot page each runway in use is now in a box with its count after it (*22L ×15*), arrivals on the left and departures on the right.
-- **Heights beside the runway buttons.** The *Heights* buttons (3 / 7 / 13) are on the same row as the *Wind on final* runway buttons, so the cards start higher on the page.
-- **More heights on the approach map.** A new **More heights** chip above the map (off by default). With it the map writes the head/tailwind and crosswind at every 200 ft from 200 to 2 600 ft that fits at the zoom — five values on the whole view of a full-HD screen, all thirteen after zooming in two steps on a final. Values never overlap; zoom in for more.
-- **Selected altitude in the traffic labels.** The map's aircraft labels are now the full ATC labels: after the level and its arrow comes the altitude selected on the autopilot panel, when the aircraft sends it (*035↑110*).
-- **The research banner** of the full page is now at the foot of the page, under the cards and the map.
-- **Turbulence and go-arounds in the In use card** (later the same day). On *Now* the EDR median and highest and the go-arounds are now in the **In use · turbulence** card under the METAR, not in a card of their own at the foot of the view.
-- **Phone app: *Now* of the Pilot view follows the full page** (later the same day). The same order — METAR, In use · turbulence, Windshear, Wind on final, Boundary layer — with the large *In use* card and the short boundary-layer card (the explanations are under *What these mean*).
-- **Phone app: the approach map under the cards of *Now*** (later the same day). The same map as on the full Pilot page — wind band, values, turbulence, More heights and the Traffic button — as wide as the screen. Pinch or tap + to zoom; a finger on the map moves the map, so scroll the view from the cards.
-- **Wind values keep inside the map**: on a small map they move to the other side of the final when they would be cut at the edge.
-- **Fixed** (evening): on the phone's approach map the wind values of two finals in use at once — e.g. 04L and 04R — were drawn on top of each other. They are now kept apart: on a small map the height goes under the value, and values never move towards a parallel final that has its own.
-- **EDR figures in colour** (evening): in the *In use · turbulence* card the EDR median and highest are now in the colours of the turbulence scale — smooth green, light yellow, moderate orange, severe red — on the full page and in the phone app. No go-arounds is green, any go-around orange.
-- **Phone app: the research banner at the foot of the Pilot view** (evening), as on the full page; the tabs are now right under the top bar.
-- **Mobile guide 2.03** (User guides) — describes all of these, with new pictures of *More heights* and of the phone's *Now*.
+**New**
+- Pilot view, *Now* (full site and phone app): one order — METAR, In use · turbulence, Windshear, Wind on final, Boundary layer.
+- **In use · turbulence** card: the runways in boxes with their counts, the EDR median and highest in the colours of the turbulence scale, and the go-arounds.
+- Phone app: the **approach map** under the cards of *Now*, and the short boundary-layer card.
+- Approach map: **More heights** — a wind value every 200 ft from 200 to 2 600 ft, as the zoom gives room.
+- Approach map: the traffic labels show the selected altitude (*035↑110*).
+- Full site: the *Heights* buttons stand beside the runway buttons.
+- The research banner is at the foot of the Pilot view, on the full site and in the phone app.
 
-## v.22122026 — Pilot page (full site): Windshear and Wind on final moved up, a shorter boundary-layer card, live traffic on the approach map
+**Fixed**
+- Approach map: the wind values of two finals in use at once (e.g. 04L and 04R) were drawn on top of each other, and a value could be cut at the map's edge.
 
-- **Pilot page, *Now*: a new order of the cards.** On the full site the cards now come METAR → **In use** → **Windshear** → **Wind on final** → **Boundary layer**, then the turbulence. The phone's Pilot view keeps its order.
-- **A shorter boundary-layer card on the full site.** One row each for the surface inversion, the inversion aloft and the low-level jet, with the strength and the heights above the airport in large type (*+2.2 K moderate · 1 200–1 800 ft*) and one line of figures after them: the temperatures, the winds below and above, and since when. A marked wind change and an icing risk are short amber tags; *None* is green. What the three things mean is folded under **What these mean**. The numbers are the same as before, and the phone's card is unchanged.
-- **Traffic on the Pilot page's approach map.** A new **Traffic** button above the map, **Off** by default. Click it to step through **ILS Only → Departures → All 30NM → All 100NM** — the same choices as on the Windshear page. The aircraft are shown as on the Windshear page's ATC display: an open square with history plots, a one-minute speed vector and a three-line label (callsign / level and trend / ground speed and type), placed clear of the wind values. Updated every five seconds; your choice is remembered.
-- **Mobile guide 1.99** (User guides) — describes the new order, the short card and the Traffic button, with new pictures of the page.
+**Guides:** Mobile guide 2.03.
 
-## v.21122026 — Pilot page: an approach map beside the cards; phone app, ILS approach: hidden departures are hidden in the charts too; the crosswind beside the wind values on the finals
+## v.22122026 — Pilot page: live traffic on the approach map, a shorter boundary-layer card
 
-- **Pilot page (full site): an approach map on the right.** On a wide window the empty space beside the cards is now a map of the airport and all its approach lines, the same on every tab. On each final that had landings it shows the wind along the runway as a wide coloured band, the head / tail and crosswind values at 500, 1 000 and 2 000 ft above the runway in large type (*+3 · 17R*), and the turbulence of the landings as lines on top. The values are the same numbers as in the *Wind on final* card. Chips above the map switch Wind (Off / Headwind / Tailwind), Crosswind, Turbulence and Departures; a summary per runway is under the map. It follows the page's Window, shows no live aircraft, and needs a window at least 1250 px wide (narrower windows show the page as before). For users with the Pilot right, as the whole page.
-- **One *Departures* option for the whole ILS approach view.** With departures hidden (the default) the chart under the view still showed them. Now *Hidden* means hidden everywhere in the view: the chart under the view (WS + EDR or WS + ACI) shows the landings only, and so do the flight-by-flight boundary-layer charts under it (BL headwind, BL Δ headwind, BL shear). With *Shown* the departures are back in all of them, as on the map. The option is now called *Departures* (it was *Departures on the map*); your saved choice is kept.
-- **Crosswind beside the wind on the finals.** The values beside the finals can now carry the crosswind as well: *+3 · 15R* is 3 kt of headwind and 15 kt from the right of an aircraft on final (*L* = from the left). It is the median crosswind of the same landings at the same height. In the phone app: the new option *Crosswind value* (Off / On) under *Wind on the finals* in the ILS approach options. On the Windshear page: the new **XW** button after the Wind button. Off by default in both; the summary under the map, or in the box, gets the same values. The colours of the band do not change.
-- **Mobile guide 1.97** and **Windshear guide 2.58** (User guides) — describe the Pilot page's map, the *Departures* option and the crosswind values, with pictures.
+**New**
+- Approach map: a **Traffic** button, Off by default — ILS Only, Departures, All 30NM, All 100NM. The aircraft have ATC labels as on the Windshear page.
+- A short boundary-layer card: one row each for the surface inversion, the inversion aloft and the low-level jet, in large type. The explanations are under *What these mean*.
+- *Now*: In use, Windshear and Wind on final come right after the METAR.
 
-## v.19122026 — Phone app: the new icon for an app that is already installed; Windshear charts: landings, departures or both; Mobile guide 1.94
+**Guides:** Mobile guide 1.99.
 
-- **Windshear charts: All / App / Dep** — in the ACI, WS and EDR chart views a new button after the range button shows all flights, only the landings (*App*) or only the departures (*Dep*). The choice is remembered. (Windshear guide 2.55.)
-- **Phone app: the same choice** — in the *EDR · WS · ACI · ST* view the new option *Flights* (All / Landings / Departures) applies to the chart and to the list of flights under it.
-- **The badge icon now reaches an installed app.** Yesterday's new icon did not appear on a phone that already had the app: Chrome does not fetch an icon again from an address it already knows. The icon addresses now change with the picture. To get it, remove the app from the Home Screen and add it again (*Add to Home Screen*), on Android and on an iPhone alike.
-- **Wind on the finals: 0 instead of +0** — a median headwind that rounds to zero is now written *0* beside the final and in the summary, on the Windshear page and in the phone app. Until now a value such as 0.3 kt read *+0*.
-- **Phone app: the top line follows *Flights: Departures*** — in the *EDR · WS · ACI · ST* view the line under the view's name now reads, for example, *last 3 h · 8 departures* when only the departures are shown. It used to give the number of landings whatever was chosen.
-- **Mobile guide 1.94** (User guides) — describes the phone's new options with pictures: *Wind on the finals* in the ILS approach view and *Flights* in the *EDR · WS · ACI · ST* view; also the registration in the read-out of a tapped flight, and the new icon.
-- **Windshear guide 2.57** (User guides) — the picture of the Wind button now also shows the grey and violet band, from this evening's landings on 04L and 04R.
+## v.21122026 — Pilot page: an approach map; the crosswind beside the wind values on the finals
 
-## v.18122026 — Windshear page: head / tailwind on the approach lines; a time range for the alert log; select an aircraft from the map
+**New**
+- Pilot page (full site): an **approach map** beside the cards on a wide window — the wind along each final as a coloured band, the head / tail and crosswind values at 500, 1 000 and 2 000 ft, and the turbulence of the landings.
+- Crosswind beside the wind values on the finals (*+3 · 15R*): the **XW** button on the Windshear page, the option *Crosswind value* in the phone app. Off by default.
 
-- **Windshear map: head or tailwind along the finals** — a new **Wind** button beside *EDR* steps *Off → Wind HW → Wind TW*. From the landings of the last 30 minutes or hour, each runway in use gets a band along its approach line, coloured by the median headwind in every 200 ft from 200 to 3 000 ft. **HW** shows the whole final — green headwind over 5 kt, amber within ±5 kt, red tailwind over 5 kt — with the values beside it; when *EDR* is on as well, the band lies wide and half-transparent under the EDR lines in blue (headwind over 5 kt), grey (±5 kt) and violet (tailwind), so that both are seen. **TW** marks only the parts with more than 5 kt of tailwind, in violet, under the EDR lines, so that turbulence and tailwind can be seen together. The box at the lower left gives the medians at 1 000, 2 000 and 3 000 ft and the strongest tailwind a single landing had.
-- **Phone app: a new icon** — the app's home-screen icon is now the round MODE-S Wind badge. For a phone that already has the app, see v.19122026 above.
-- **Phone app: the wind band on the ILS approach map** — a new option *Wind on the finals (research)* under *Turbulence on the map*: Off, Headwind or Tailwind. It draws the same band as the Windshear page's Wind button, with the values beside the finals and a line under the map with the medians and the strongest tailwind.
-- **Windshear Alert log: choose how far back it reaches** — a button in the log's header steps *3 h → 6 h → 12 h → 24 h*. It starts at **12 h**, so yesterday evening's go-arounds no longer stand in the morning's list; choose 24 h to see them.
-- **Windshear map: click an aircraft to select it** — a click on the square of an aircraft on an approach selects it for the wind display, as a click on its flight strip does; a second click deselects.
-- **Windshear page: a click on a flight strip only selects the aircraft** — its wind data show in the profile as before, but the large extended label no longer appears on the map for it. The extended label is shown with the **Hover** button, for the aircraft under the mouse.
-- **Windshear Alert log: the registration of a go-around** — hovering a go-around line now ends with the registration after the callsign and type, for example *Aircraft: FIN1M  A319  OH-LVC*.
-- **Windshear charts: the registration in the hover** — pointing at a landing or a departure in the ACI, WS or EDR chart now shows its registration after the type (*callsign, type, registration, runway*); a go-around's triangle does the same, and so does the phone's chart read-out.
-- **Windshear guide 2.54** (User guides) — describes the Wind button, with a picture of it from the live page, the alert log's time range and choosing an aircraft from the map. The file is also about half the size it was.
+**Fixed**
+- Phone app, ILS approach: with the departures hidden, the charts under the view still showed them. *Departures: Hidden* now hides them in the whole view.
+
+**Guides:** Mobile guide 1.97, Windshear guide 2.58.
+
+## v.19122026 — Windshear charts: landings, departures or both
+
+**New**
+- Windshear charts (ACI, WS, EDR): **All / App / Dep** — all flights, only the landings or only the departures. In the phone app the option *Flights* does the same.
+
+**Fixed**
+- Phone app: the new badge icon did not reach an app that was already installed. Remove the app from the Home Screen and add it again.
+- Wind on the finals: a value that rounds to zero read *+0*; it now reads *0*.
+- Phone app: with *Flights: Departures* the top line gave the number of landings; it now gives the departures.
+
+**Guides:** Mobile guide 1.94, Windshear guide 2.57.
+
+## v.18122026 — Windshear page: head / tailwind on the approach lines
+
+**New**
+- Windshear map: a **Wind** button (Off → Wind HW → Wind TW) — a band along each final in use, coloured by the median head or tailwind of the last landings, with the values beside it. It can be shown together with the EDR lines. Also in the phone app's ILS approach view (*Wind on the finals*).
+- Windshear Alert log: a time range of 3, 6, 12 or 24 h (12 h by default).
+- Windshear map: click an aircraft's square to select it.
+- The registration in the hover of a flight in the Windshear charts and of a go-around in the Alert log.
+- Phone app: the MODE-S Wind badge as the app's icon.
+
+**Changed**
+- A click on a flight strip only selects the aircraft. The extended label is shown with the **Hover** button.
+
+**Guides:** Windshear guide 2.54.
 
 ## v.05122026 — Own MLAT: the slow tracks near the airport are gone
 
-- **Own MLAT map: creeping tracks are left out also when there is a second candidate** (MLAT right) — yesterday's change took slow, unresolved tracks off the map, but only when the track was the single candidate for the aircraft. After the first night it was clear what remained: slow unresolved tracks close to the airport that belonged to aircraft far away, each of them with a second candidate position. They are now left out as well. An unresolved track at 5 000 ft or higher that has moved at under 100 kt for half a minute is not drawn until it moves like an aircraft or is confirmed. In the test on recorded traffic this removed about 1 250 wrong positions for 8 right ones; positions shown as certain do not change. A new track can still appear for its first half minute, before its speed can be measured.
-- **Yesterday's changes, checked after the first night** — the map no longer shows a creeping track as a certain position: 957 such points in the half day before the change, one in the night and morning after it. The share of unresolved positions is where it was.
-- **Study log and guide updated** — the own multilateration study log 1.13 adds the first night and this change; the Statistics guide 1.36 has the sentence on creeping tracks.
+**Fixed**
+- Own MLAT map (MLAT right): slow, unresolved tracks near the airport that belonged to aircraft far away are no longer drawn, also when the aircraft has a second candidate position.
 
-## v.04122026 — Own MLAT: a position that could not be checked is no longer shown as certain; creeping tracks are not shown
+**Guides:** own multilateration study log 1.13, Statistics guide 1.36.
 
-- **Own MLAT map: fewer wrong positions for aircraft that send no position** (MLAT right) — with three receivers the arrival times fit two places, and the map shows a position as certain only when one of them is ruled out. For an aircraft that sends neither a position nor its speed there is nothing to check the track's motion against, and until now a track was accepted once it had been the only one for a minute. The data check of the last two weeks tested this on recorded traffic, by hiding the positions of some aircraft from the calculation and comparing afterwards: about one in eight of such positions was more than 3 km wrong. The second place had been there all the time, but too far away or too poorly determined to be used, and the track that was left — often a slow one close to the airport — was not the aircraft. Such a track now stays marked as unresolved; with the change, about one in eighty is more than 3 km off.
-- **A track that creeps is not shown** (evening) — the wrong one of the two places lies close to the receivers and hardly moves, while the aircraft is far away. An unresolved track at 5 000 ft or higher that has moved at under 100 kt for half a minute is not an aircraft, and is now left off the map and the lists until it moves like one.
-- **The price, corrected** — these changes concern the few aircraft that report nothing at all, about two positions in a hundred. Fewer of them get a certain position (under five in ten of their positions instead of six in ten). On the map as a whole almost nothing changes: the share of unresolved positions stays where it was, and three positions in a thousand are no longer drawn. The first version of this note expected the unresolved share to rise by about six points; that estimate was wrong. Most aircraft without a position still report their speed in their replies to the radars and are checked by their motion as before: tested the same day, 998 in a thousand of their positions were within 3 km.
-- **MLAT charts: false positions no longer count as our error** — on 4 December the error chart's outer band showed 1 340 km for an hour. Our positions were right; they had been compared with false positions that some aircraft broadcast while reporting full accuracy. A position that is on the list of positions that do not fit is now left out of the comparison.
-- **GPS Episodes, False positions** — the dot "where the aircraft really was" is drawn only from a certain position, so from now on only from a checked one. Every stored dot was checked again through the corrected calculation: 71 of the 87 are confirmed, and the other 16 — 11 of them high-flying aircraft drawn close to the airport — are being taken off the stored list.
-- **Study log and guide updated** — the own multilateration study log 1.12 has the round as a new section: how positions that cannot be checked were checked after all, what was wrong, and what the changes cost. The Statistics guide 1.35 describes the changes in its MLAT section.
+## v.04122026 — Own MLAT: a position that could not be checked is no longer shown as certain
 
-## v.27112026 — A third Radarcape is on its way; false positions on the GPS Episodes map; a far false position is drawn where it was broadcast
+**Fixed**
+- Own MLAT map (MLAT right): for an aircraft that sends neither its position nor its speed, a track that could not be checked was shown as certain, and about one in eight of such positions was more than 3 km wrong. Such a track now stays *unresolved* (about one in eighty wrong).
+- An unresolved track that creeps (under 100 kt at 5 000 ft or higher) is not drawn.
+- MLAT charts: false positions broadcast by aircraft no longer count as our error.
+- GPS Episodes, False positions: the dot "where the aircraft really was" is drawn only from a checked position. The stored dots were checked again: 71 of 87 are confirmed.
 
-- **GPS Episodes: false positions on the map** (Full view *and* the MLAT right) — a new control, *False positions*, in the page's bar. An aircraft whose GPS is spoofed does not lose its position, it broadcasts a wrong one. The map now shows a ring where such an aircraft said it was, larger the more often the place was used, and a dot with a dashed line where the aircraft really was by the station's own multilateration, when it had a fix. Click a ring for its list: when, how long, which aircraft, at what level and how far off. Choose *As the window* to follow the page's window or date, or 30 days, 90 days, half a year or 1 year to see which places keep coming back. *Episode lines hidden* takes the episodes' lines off the map, so that only the false positions remain. The list has been stored since 22 November and is now kept without limit; the days from 18 November are added to it from the raw recording. The GPS guide (1.9) explains how to read it.
+**Guides:** own multilateration study log 1.12, Statistics guide 1.35.
 
-- **A third Radarcape, MODES-RX-04, is planned** — it is to be installed in the near future at a new location, to make the present reception better both for the weather and for the own multilateration (MLAT). It will appear on the Statistics page when it is in place.
-- **MLAT map and the list of misfit positions: a far false position in the right place** (MLAT right) — an aircraft whose GPS is spoofed broadcasts a place it is not at. When that place lay far enough from the receivers, some of its messages were decoded about 690 km too far west, so the list and the map showed a false position over the sea west of Åland on 24 and 25 November that no aircraft had broadcast. The collector now takes such a position from two messages together, which has only one answer, and a sudden jump must be repeated before it is shown. Tested on the recorded hours: the wrong place is gone and the entries stand where the aircraft said it was. Nothing else on the pages changes.
+## v.27112026 — GPS Episodes: false positions on the map; a third Radarcape is planned
 
-## v.23112026 — Own MLAT: aircraft stay on the map through their turns; a turbulence value for nearly every flight
+**New**
+- GPS Episodes (Full view and the MLAT right): **False positions** — a ring where a spoofed aircraft said it was, and a dot where it really was by our own multilateration. Click a ring for its list; *Episode lines hidden* leaves only the false positions on the map.
+- A third Radarcape, MODES-RX-04, is planned.
 
-- **Turbulence (EDR) for nearly every flight** — about a quarter of the landings and departures had no turbulence value, though their data were complete. The radar replies come in two series, each four seconds apart; when the two fell almost together on a flight, no two replies were 100–200 m apart, which the calculation needs. Such a flight now uses replies 200–400 m apart, calibrated against the usual ones on the flights that have both (they agree without bias, same class in 85 %). Landings with a value go from 76 to 98 %, departures from 72 to 97 %; the earlier flights are filled in at the restart. A flight that had a value keeps exactly that value. In the Approach History's *EDR* view the hover of a row says when the value comes from the wider pairs.
-- **Two documents updated** — *EDR explained* 1.4 describes the change and its tests; the Windshear guide 2.50 has it in the turbulence section.
+**Fixed**
+- MLAT map and the list of misfit positions (MLAT right): a far false position was shown about 690 km too far west. It is now drawn where it was broadcast.
 
-- **MLAT map: positions through the turns** (MLAT right) — near the airport an aircraft often vanished from the map while it turned, from downwind to base or onto the localizer. The positions were computed and were right, but a check that compares the track's motion with the speed and direction the aircraft reports was comparing an average over the last quarter of a minute with the report of this moment, which never agree in a turn; the position was then marked *unresolved* and hidden. The check now compares the same seconds on both sides. In a test on recorded days, aircraft in a normal turn are shown about twice as often as before (in 28 % of the seconds, before 13 %), and wrongly placed aircraft became rarer, not more common. With the check now sharper its limits were drawn in as well: about a quarter fewer positions more than 3 km wrong are shown, for about 2 % fewer positions shown in all.
-- **Why not more than that** — the turns onto final for the south-west-facing runways are flown north-east of the airport, where one of the three receivers hears an aircraft only about one second in five. A position needs all three, so gaps remain there; this is reception, not the calculation. The *Unresolved* option of the map still shows the positions the check is not yet sure of.
-- **Study log updated** — the own multilateration study log 1.11 has a new section on the turns.
+**Guides:** GPS guide 1.9.
 
-## v.22112026 — GPS interference: the morning and evening steps dated to the minute; panels fold, and move on the phone; named meteogram places on the phone; the mast after four weeks; aircraft that say they have no position; the MLAT charts on the phone; own MLAT: the list of false positions is kept for a week, and a new chapter on what a day of interference looked like
+## v.23112026 — A turbulence value for nearly every flight; own MLAT through the turns
 
-- **GPS Quality: the morning and evening steps, to the minute** (Full view) — a new button, *Steps*, beside *Events* and *10 min*. It lists, day by day, the minute at which the share of aircraft with degraded GPS at FL050–250 steps down in the morning and up in the evening, with the range of minutes that fit nearly as well and the share before and after. The page now counts those aircraft every minute and finds the minute that best divides the hours into two levels. In a test on recorded days it found a switch-on within one minute (20 November, 17:51) where the earlier 10-minute estimate was half an hour off; the earlier estimate is shown beside it for comparison. The table starts empty and fills from tomorrow morning; the 10-minute chart marks the dated steps with thin vertical lines. It tells when and how much, not why. The GPS pages guide is now version 1.5.
-- **GPS Quality: a second line in the 10-minute view** (Full view) — beside the share of aircraft at FL050–250 with degraded GPS, a dashed violet line now shows the share that themselves say they have no position. It usually runs a little below the solid line: most degraded aircraft at these levels have lost their position altogether. Where the solid line stays well above it, aircraft have a position again but still report it as degraded. Counted from this evening; there is no line for earlier days.
-- **Panels fold to their title bar** — on the Statistics page (also its MLAT views) and in the phone app, every panel's title bar has a small arrow at its right end. Tap or click it and the panel folds to its title bar; again, and it opens. Fold what you do not need and the panels you follow come closer together. Remembered in your browser; *Reset layout* opens them all.
-- **Phone app: move the panels** — in the Statistics view and in the MLAT view's Charts panel, hold a finger on a panel's title bar for about half a second and drag it to another place. While you carry it, all panels show only their title bars, so the whole list is within reach. A normal swipe scrolls as before. *Reset layout* under the list puts the original order back.
-- **Phone app: several meteogram places** — the Meteogram view now keeps up to eight places opened from the Weather map (before, only the last one). Each has its own chip, and under the chips the chosen place can be given a name or removed.
-- **Phone app: misfit positions on the MLAT map** (MLAT right) — a new option in *MLAT options*: aircraft whose broadcast position does not fit the receivers' timing are drawn as a dotted ring where they say they are, with a line to our own position. Tap a ring to see which aircraft and how far off.
-- **MLAT maps: "No position fixes for 5 min"** (MLAT right) — the line that tells when no positions can be made now says for how long, and it is right as soon as the page is opened (before, it appeared only after the page had watched for a quarter of a minute).
-- **GPS pages: TC 0 in the live list** (Full view) — a dashed *TC 0* beside an aircraft's signals means that the aircraft itself said, in the last minute, that it has no position. *Gap* and *ADS-B* are inferred from silence; this is the same in the aircraft's own words. In a test on two evening hours, nine in ten aircraft with *Gap* or *ADS-B* carried it. A marker only — nothing is counted from it. Also in the phone's GNSS view.
-- **User guides updated** — The receiving station 1.20 (the second Radarcape has been added), Statistics 1.34, Mobile 1.92, The GPS pages 1.3, Meteograms 1.06 (English and Finnish), and the own multilateration study log 1.9 with a new part on aircraft that say themselves that they have no position.
-- **Surface inversion: a better rule** — an hour now has a surface inversion when the air about 300 m (1 000 ft) above the airport is more than 0.3 K warmer than the METAR. Checked against four weeks of the Kivenlahti mast, this finds four in five of the mast's inversion hours with fewer false alarms than the rule used until now (the air at 600–1 000 ft at least 0.5 K warmer). It shows wherever the inversion does: the time–height section and calendar, the Skew-T, the Windshear and ILS views, the Pilot views. The stored hours are computed again, so the history changes a little: about one flagged hour in five is dropped and a few new ones appear.
-- **Mast: two wind directions marked as suspect** — after four weeks the mast's wind direction at 217 m and at 327 m still differs from the aircraft and from the weather model by the same amount in every wind: about 11° too low at 217 m and 13° too high at 327 m. That is the alignment of the sensors, not the weather. The Mast view (Sounding page and phone) now marks these two directions with an amber †, and its wind comparison corrects them before comparing. The values themselves are shown as the mast reports them.
-- **Mode S and the Kivenlahti mast — study log 1.4** (User guides) — four weeks instead of ten days: the aircraft temperatures still agree with the mast at 300 m and are about half a degree colder near the ground, and the log now shows where that comes from (landings are colder than departures, and it differs by aircraft type); which rule finds the mast's inversions best; and a morning when the same inversion lay 300 m lower at the coast than at the airport.
-- **MLAT: "no position · says so"** (MLAT right) — an aircraft that has lost its satellite position goes on sending its position messages, but with a code that means "no position". The Traffic lists (full site and phone) now show *no position · says so* for such an aircraft, and the Charts view counts them in *Aircraft with a fix*, as a dashed line beside the aircraft heard without a position. When the two lines run together, the missing positions are lost satellite positions and not weak reception — in the recordings of 18–22 November that was the case in nine minutes out of ten.
-- **MLAT Charts: a band in *GPS time of the receivers*** (MLAT right) — two dashed lines 50 ns either side of the period's middle show what is normal; the text under the chart says how many steps lie outside.
-- **Phone app: MLAT charts** (MLAT right) — the MLAT view has a fifth chip under the map, *Charts*: every panel of the full site's Charts view, one under the other, for the last hour, 24 hours or 7 days — the error against the aircraft's own positions, the clock of the receiver without GPS time, what became of the replies, the stated error, aircraft with and without a position of their own, the positions that do not fit, and the rest. Touch a chart to read its values. Charts added to the full site from now on appear on the phone too.
-- **MLAT tab: positions that do not fit, for 24 hours and 7 days** (MLAT right) — the table of the *Charts* view used to show the last hour only. It now follows the period buttons: with *24 h* and *7 d* it shows every aircraft listed in that time, with the date. A new column, *Position moved*, tells how far the broadcast position itself moved while the check failed: near 0 km for minutes means a position that stands still while the aircraft flies on. The listings are kept from 22 November onwards.
-- **Own multilateration — study log 1.8** (User guides) — a new chapter, *The fourth day*: on 21–22 November seven in ten aircraft heard by all three receivers sent no position of their own, and the system located most of them; what the check of every broadcast position found in five days of recordings (54 cases of positions that were false, most of them standing still far from the aircraft, and one that our own receivers could measure); and what the same check showed about our own mistakes.
-- **Statistics guide 1.33** (User guides) — the table's new periods and columns, *no position · says so*, the band of the GPS-time chart; the figures of the Charts view show the present arrangement, and the Map view has a figure of the live page.
-- **Mobile guide 1.91** (User guides) — the Charts panel, panel by panel; the mark in the Mast view; the new inversion rule.
-- **Sounding page guide 3.17** and **Windshear guide 2.49** (User guides) — the Mast view's marks and the corrected wind table; the new inversion rule.
+**Fixed**
+- Turbulence (EDR): about a quarter of the flights had no value though their data were complete. Landings with a value go from 76 to 98 %, departures from 72 to 97 %.
+- MLAT map (MLAT right): aircraft vanished from the map while they turned near the airport. In a turn they are now shown about twice as often.
+
+**Guides:** *EDR explained* 1.4, Windshear guide 2.50, own multilateration study log 1.11.
+
+## v.22112026 — GPS steps to the minute; panels that fold; a better surface-inversion rule
+
+**New**
+- GPS Quality (Full view): **Steps** — the minute of the morning and evening steps of degraded GPS, day by day; a second line in the 10-minute view for aircraft that say they have no position; *TC 0* in the live list.
+- Panels fold to their title bar (Statistics page and phone app). In the phone app they can also be moved: hold the title bar and drag.
+- Phone app: up to eight named meteogram places; misfit positions on the MLAT map and the MLAT **Charts** (MLAT right).
+- MLAT (MLAT right): *no position · says so* in the Traffic lists; the table of positions that do not fit for 24 h and 7 d; a ±50 ns band in *GPS time of the receivers*.
+
+**Changed**
+- Surface inversion: a new rule — the air about 1 000 ft above the airport more than 0.3 K warmer than the METAR. The stored hours are computed again.
+- Mast view: the wind directions at 217 m and 327 m are marked as suspect (†).
+
+**Fixed**
+- MLAT maps: "No position fixes for 5 min" says for how long, and is right as soon as the page opens.
+
+**Guides:** The receiving station 1.20, Statistics 1.34, Mobile 1.92, The GPS pages 1.5, Meteograms 1.06, Sounding page 3.17, Windshear 2.49, mast study log 1.4, own multilateration study log 1.9.
 
 ## v.21112026 — Own MLAT: the map says why no positions come, short gaps are bridged, and ten new charts show how the positions come about; pinned places of the meteogram can be named and removed; the panels of the Statistics page can be moved
 
