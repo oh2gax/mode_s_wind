@@ -8,6 +8,34 @@ This file keeps the technical detail of every change; `doc/whats_new.md` is its 
 
 ---
 
+## v.27122026 — 2026-12-27 (Windshear page: the More button — a wind value at every 200-ft height of the finals that fits; the map bar clears the zoom buttons at every width)
+
+### More heights on the Windshear map (`static/js/windshear.js`, `web/templates/windshear.html`, `static/css/style.css`)
+
+- **What.** The Wind layer of the Windshear map (the Wind button on *HW*) wrote the median headwind at 1 000, 2 000 and 3 000 ft beside each final. The Pilot page's approach map has had *More heights* since 23 Dec; the Windshear page now has the same selection as a button **More** after XW (`#ws-fwm-btn`; `wsFwMore`, stored as `ms_ws_finwind_more`, off by default). It is greyed unless Wind is on *HW*: *TW* shows its one strongest value as before.
+- **The values.** With More on, every 200-ft band of the answer of `/api/windshear/final-wind` can get its value, written with its height after it in smaller, fainter type: `+3 1200 ft`, with XW `+3 · 16R 1200 ft` (`lblM()` in `wsDrawFw()`, class `ws-fw-lbl-m`, the height in a `small` element; hung by its near edge as the XW labels, so it grows away from the band). Without the height the values could not be told apart once some are left out. Nothing new is asked of the server.
+- **Which fit.** The values are placed after the bands of all finals are drawn: first those at 1 000 / 2 000 / 3 000 ft of every final, then the others from the lowest. A value is left out when its box — the text's estimated width + 4 px by 16 px — would touch a value already placed, of any final, or when a point of another final's band lies within 5 px of it (five points per 200-ft piece, `bandPts`). `zoomend` redraws the layer while More is on.
+- **First version, changed before delivery.** At first the three main heights were always drawn; with 22L, 22R and 15 in use the 1 000-ft values of 22R and 15 then stood on each other at the home view, and values of 22R lay on the band of 15. Hence the rule above for every value, and the bands as obstacles.
+- **Without More nothing changes**: the three values without heights, always drawn; the box at the lower left keeps its three heights in both cases.
+- **Tests** (test server, the 15 landings on 22L of 4 Dec 2026 08–09 UTC moved into the last hour; window 1600 × 950 px):
+  - one final, the answer has 14 bands (400 to 3 000 ft; no wind value in the 200-ft band): zoom 8 → 2 values, zoom 9 → 4, zoom 10 (home) → 6 (400, 1 000, 1 400, 2 000, 2 400, 3 000 ft), zoom 11 and 12 → all 14; no value touches another, each equals the answer's value for its height, with and without XW;
+  - with EDR 30 min on (the band under the EDR lines): the same 14 values;
+  - *TW*: the button greyed, one value without a height; Wind off: greyed, no values; back to *HW*: the 14 values again; after a reload the choice is kept; More off: the three values of before, XW off: the same without the crosswind;
+  - Light theme with the ATC map and Dark theme with the street map: 14 values, the height in the label's ink at 75 % opacity;
+  - the answer copied to two and three finals — 04L + 04R, 22L + 22R, 22L + 22R + 15, 04L + 04R + 33, 15 + 22L, 33 + 04R — at zooms 10, 11 and 12, with and without XW (36 cases): 11 to 17 values at zoom 10, 27 to 42 at zoom 11, 28 to 42 at zoom 12; no value touches another, none is wrong;
+  - the test of the Wind and XW buttons of 21 Dec (page and phone app, and an answer without the crosswind) passes as before; no page errors.
+- The phone app's approach map is unchanged (it has no More selection).
+
+### The map bar clears the zoom buttons at every width (`static/css/style.css`, `static/js/windshear.js`)
+
+- **What was wrong.** With the full-width layout the bar of the Windshear map (the count and 14 buttons) was wider than the room right of the zoom buttons on windows between 1401 and about 1460 px, and up to about 1530 px with the long count of *All 100NM*: its left end lay over the zoom buttons (by up to 51 px, 78 px with All 100NM). Measured now for the first time at these widths; the earlier checks were at 1280, 1366, 1400, 1600 and 1920 px. The new button made the bar 50 px wider (38 px in the tight layout), which would also have broken 1280 px (−29 px).
+- **Changed.** The widths at which the bar tightens: the count is cut to 120 px up to **1600 px** (was 1500); the 2-px gap, the narrow Wind / XW / More buttons and the short texts *HW* / *TW* apply up to **1540 px** (was 1400; `wsFwNarrow` in the script follows); the count is hidden up to **1440 px** (was 1400); new, up to **1320 px** the buttons have 2 px less padding on each side (XW and More keep their own) and those with a fixed width are 4 px narrower.
+- **Tests.** The distance from the zoom buttons to the bar's left end, with the longest button texts, for *ILS Only* and *All 100NM*, at 1280, 1300, 1320, 1321, 1366, 1400, 1440, 1441, 1500, 1540, 1541, 1600, 1601, 1680 and 1920 px: 10 px at the least (All 100NM at 1441 px), 23 px at 1280 px; one row everywhere.
+
+### Documents
+
+- `doc/tech/windshear.md` (the Wind button paragraph: the More button, the bar's widths), `doc/Windshear_User_Guide.pdf` **2.59** (37 pages: a paragraph *More heights* and Figure 29, a picture from the test server with the stored landings of 4 Dec moved to the present; the window widths in the text), `doc/guides.md`, `doc/whats_new.md`.
+
 ## v.25122026 — 2026-12-25 (Documentation: the README split into a front page and one reference file per page in doc/tech/; What's new in a short form)
 
 ### README split into a front page and `doc/tech/` (`README.md`, 17 new files `doc/tech/*.md`)

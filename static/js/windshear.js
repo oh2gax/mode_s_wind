@@ -2017,8 +2017,8 @@ function wsDrawEdr() {
 // own line (efhk_ils.geojson), else from the runway heading.
 const WS_FW_MODES = ['off', 'hw', 'tw'];
 const WS_FW_TXT = { off: 'Wind', hw: 'Wind HW', tw: 'Wind TW' };
-const WS_FW_TXT_S = { off: 'Wind', hw: 'HW', tw: 'TW' };     // on a window up to 1400 px wide (the bar must clear the zoom buttons)
-const wsFwNarrow = window.matchMedia ? window.matchMedia('(max-width: 1400px)') : { matches: false };
+const WS_FW_TXT_S = { off: 'Wind', hw: 'HW', tw: 'TW' };     // on a window up to 1540 px wide (the bar must clear the zoom buttons; 1400 px before the More button, 2026-12-27)
+const wsFwNarrow = window.matchMedia ? window.matchMedia('(max-width: 1540px)') : { matches: false };
 let wsFwMode = (() => { try { const v = localStorage.getItem('ms_ws_finwind'); return WS_FW_MODES.includes(v) ? v : 'off'; } catch (_) { return 'off'; } })();
 const WF = { data: null, at: 0, min: 0, geo: null, geoTried: false };
 // XW button (from 21 Dec 2026; ms_ws_finwind_xw, default off): the median crosswind of the same landings
@@ -2026,6 +2026,14 @@ const WF = { data: null, at: 0, min: 0, geo: null, geoTried: false };
 let wsFwXw = (() => { try { return localStorage.getItem('ms_ws_finwind_xw') === '1'; } catch (_) { return false; } })();
 const _fwXw = v => { const r = Math.round(v); return r ? `${Math.abs(r)}${r > 0 ? 'R' : 'L'}` : '0'; };
 const _fwXwOn = b => wsFwXw && b.xw != null;        // an older server sends no xw
+// More button (from 27 Dec 2026; ms_ws_finwind_more, default off; with HW only, as More heights on the
+// Pilot page's map): a value at every 200-ft band that fits at the map's zoom, each with its height
+// after it ("+6 · 8R 1200 ft").  First the values at 1 000 / 2 000 / 3 000 ft of every final, then the
+// others from the lowest; a value that would touch one already placed (of any final) or lie on
+// another final's band is left out.  Zooming in makes room: one step in from the home view every
+// height of a single final fits.  TW shows the one strongest value as before.
+let wsFwMore = (() => { try { return localStorage.getItem('ms_ws_finwind_more') === '1'; } catch (_) { return false; } })();
+const _fwMain = b => b.ft === 1000 || b.ft === 2000 || b.ft === 3000;
 const wsFwMin = () => wsEdrMin || 30;
 map.createPane('wsFwPane').style.zIndex = 415;             // over the finals, under the EDR lines (420)
 map.getPane('wsFwPane').style.pointerEvents = 'none';
@@ -2086,16 +2094,33 @@ function wsDrawFw() {
   if (btn) { btn.textContent = (wsFwNarrow.matches ? WS_FW_TXT_S : WS_FW_TXT)[wsFwMode]; btn.classList.toggle('active', wsFwMode !== 'off'); }
   const xbtn = document.getElementById('ws-fwx-btn');
   if (xbtn) { xbtn.disabled = wsFwMode === 'off'; xbtn.classList.toggle('active', wsFwXw && wsFwMode !== 'off'); }
+  const mbtn = document.getElementById('ws-fwm-btn');
+  if (mbtn) { mbtn.disabled = wsFwMode !== 'hw'; mbtn.classList.toggle('active', wsFwMore && wsFwMode === 'hw'); }
   if (wsFwMode === 'off' || !WF.data || WF.min !== wsFwMin()) return;
   const kind = wsFwKind(), tw = kind === 'tw', under = kind !== 'hw', light = wsMapLight();
   const halo = wsIsAtc() ? AtcDisplay.pal().bg : light ? '#ffffff' : '#0b1220';
   const ink = light ? '#0b1220' : '#f1f5f9';
+  const more = wsFwMore && !tw, todo = [], placed = [], bandPts = [];
   for (const rw of (WF.data.rwys || [])) {
     const ln = wsFwLine(rw), at = d => _fwDest(ln.o, ln.brg, d - ln.d0);
     // the labels stand on the outer side of a pair of parallel finals
     const side = (rw.hdg + (/L$/.test(rw.rwy) ? -90 : 90) + 360) % 360;
     // with the crosswind the label is wider: it is hung by its near edge, so that it grows away from the band
     const sx = Math.sin(side * Math.PI / 180), edge = Math.abs(sx) < 0.35 ? 'c' : sx > 0 ? 'e' : 'w';
+    // More: the value with its height, hung by its near edge; drawn after the bands of all finals (below)
+    const lblM = (b, col) => {
+      const ll = _fwDest(at((b.d[0] + b.d[1]) / 2), side, 0.45), p = map.latLngToLayerPoint(ll);
+      const txt = `${_fwKt(b.hw)}${_fwXwOn(b) ? ` \u00b7 ${_fwXw(b.xw)}` : ''}`, ft = `${b.ft} ft`;
+      const w = Math.max(22, txt.length * 6.1) + 6 + 4 + ft.length * 5.5;       // the text's width, estimated
+      const x0 = edge === 'e' ? p.x : edge === 'w' ? p.x - w : p.x - w / 2;
+      const bx = { x: x0 - 2, y: p.y - 8, w: w + 4, h: 16 };
+      if (placed.some(q => bx.x < q.x + q.w && q.x < bx.x + bx.w && bx.y < q.y + q.h && q.y < bx.y + bx.h)) return;
+      if (bandPts.some(q => q.rwy !== rw.rwy && q.x > bx.x - 5 && q.x < bx.x + bx.w + 5 && q.y > bx.y - 5 && q.y < bx.y + bx.h + 5)) return;
+      placed.push(bx);
+      L.marker(ll, { pane: 'wsFwPane', interactive: false, keyboard: false,
+        icon: L.divIcon({ className: `ws-fw-lbl ws-fw-lbl-x ws-fw-lbl-m ws-fw-lbl-${edge}`, iconSize: [130, 14], iconAnchor: [edge === 'e' ? 0 : edge === 'w' ? 130 : 65, 7],
+          html: `<span style="color:${ink};border-color:${col}">${txt}</span><small style="color:${ink}">${ft}</small>` }) }).addTo(wsFwLayer);
+    };
     const lbl = (b, col) => L.marker(_fwDest(at((b.d[0] + b.d[1]) / 2), side, 0.45), {
       pane: 'wsFwPane', interactive: false, keyboard: false,
       icon: _fwXwOn(b)
@@ -2113,11 +2138,20 @@ function wsDrawFw() {
       // under the EDR lines: wide enough to show on both sides of them (TW 9 px; the whole final 11 px, lighter)
       L.polyline(p, { renderer: wsFwRenderer, interactive: false, color: col, lineCap: 'butt',
         weight: tw ? 9 : under ? 11 : 5.5, opacity: tw ? 0.8 : under ? 0.6 : 0.95 }).addTo(wsFwLayer);
-      if (!tw && (b.ft === 1000 || b.ft === 2000 || b.ft === 3000)) lbl(b, col);
+      if (more) {
+        todo.push({ b, col, put: lblM });
+        for (const f of [0, 0.25, 0.5, 0.75, 1]) {             // the band as an obstacle for the other finals' values
+          const q = map.latLngToLayerPoint(at(b.d[0] + (b.d[1] - b.d[0]) * f)); bandPts.push({ rwy: rw.rwy, x: q.x, y: q.y });
+        }
+      }
+      else if (!tw && _fwMain(b)) lbl(b, col);
       if (tw && (!worst || b.hw < worst.hw)) worst = b;
     }
     if (tw && worst) lbl(worst, wsFwCol(worst.hw, 'tw'));
   }
+  // More: first the three heights of the box for every final, then the others from the lowest
+  for (const t of todo) if (_fwMain(t.b)) t.put(t.b, t.col);
+  for (const t of todo.filter(t => !_fwMain(t.b)).sort((x, y) => x.b.ft - y.b.ft)) t.put(t.b, t.col);
 }
 // the wind part of the summary box at the lower left (after the EDR part when both are on)
 function wsFwHtml() {
@@ -2160,6 +2194,13 @@ function wsFwHtml() {
     try { localStorage.setItem('ms_ws_finwind_xw', wsFwXw ? '1' : '0'); } catch (_) {}
     wsDrawEdr();                           // the band's labels and the box
   });
+  const mbtn = document.getElementById('ws-fwm-btn');
+  if (mbtn) mbtn.addEventListener('click', () => {
+    wsFwMore = !wsFwMore;
+    try { localStorage.setItem('ms_ws_finwind_more', wsFwMore ? '1' : '0'); } catch (_) {}
+    wsDrawFw();
+  });
+  map.on('zoomend', () => { if (wsFwMore && wsFwMode === 'hw') wsDrawFw(); });      // which values fit goes by the zoom
   if (wsFwNarrow.addEventListener) wsFwNarrow.addEventListener('change', () => wsDrawFw());
   wsDrawFw();                              // the button's text and state at once
   wsLoadFw(true);

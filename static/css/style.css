@@ -1010,6 +1010,11 @@ main { position: fixed; top: var(--navbar-h); left: 0; right: 0;
   font: 600 10px/13px Consolas, 'Cascadia Mono', 'Roboto Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
   text-shadow: 0 0 2px #000, 0 0 3px #000; white-space: nowrap; }
 [data-theme="light"] .ws-fw-lbl span, .ws-map-light .ws-fw-lbl span { text-shadow: 0 0 2px #fff, 0 0 3px #fff; }
+/* More (from 2026-12-27): the height after each value, smaller and fainter */
+.ws-fw-lbl-m small { margin-left: 4px; opacity: 0.75; white-space: nowrap;
+  font: 9px/13px Consolas, 'Cascadia Mono', 'Roboto Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
+  text-shadow: 0 0 2px #000, 0 0 3px #000; }
+[data-theme="light"] .ws-fw-lbl-m small, .ws-map-light .ws-fw-lbl-m small { text-shadow: 0 0 2px #fff, 0 0 3px #fff; }
 .ws-log-range-btn { min-width: 38px; margin-right: 4px; }
 .ws-log-range-btn + .ws-log-clear-btn { margin-left: 0; }   /* the pair sits at the right together */
 
@@ -1039,19 +1044,42 @@ main { position: fixed; top: var(--navbar-h); left: 0; right: 0;
 #ws-edrph-btn  { min-width: 39px; }
 #ws-fw-btn     { min-width: 64px; }   /* Wind / Wind HW / Wind TW (from 2026-12-18) */
 #ws-fwx-btn    { min-width: 34px; }   /* XW: the crosswind beside the wind values (from 2026-12-21) */
+#ws-fwm-btn    { min-width: 44px; }   /* More: a value at every 200-ft height that fits (from 2026-12-27) */
 #ws-style-btn  { min-width: 46px; }
 #ws-lbls-btn   { min-width: 58px; }
 #ws-rings-btn  { min-width: 62px; }
 #ws-hover-btn  { min-width: 66px; }
 .ws-map-controls button:disabled { opacity: 0.4; cursor: default; }
-@media (max-width: 1500px) {
+/* The bar must clear the zoom buttons at the map's upper left at every width (measured again on
+   2026-12-27 with the More button: before, it reached over them between 1401 and about 1530 px):
+   up to 1600 px the count is cut short, up to 1540 px the bar is tighter and the Wind button says
+   HW / TW (the script's wsFwNarrow has the same width), up to 1440 px there is no count (the
+   strips' summary has it), up to 1320 px the buttons have 2 px less padding on each side */
+@media (max-width: 1600px) {
   .ws-map-count { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 }
-@media (max-width: 1400px) {
-  .ws-map-controls { gap: 2px; }     /* with the Wind button (2026-12-18): tighter, and the button says HW / TW; 2 px with the XW button (2026-12-21) */
+@media (max-width: 1540px) {
+  .ws-map-controls { gap: 2px; }
   #ws-fw-btn { min-width: 40px; }
   #ws-fwx-btn { min-width: 30px; padding-left: 5px; padding-right: 5px; }
-  .ws-map-count { display: none; }   /* the bar then still clears the zoom buttons (1280 px); the strips' summary has the counts */
+  #ws-fwm-btn { min-width: 36px; padding-left: 4px; padding-right: 4px; }
+}
+@media (max-width: 1440px) {
+  .ws-map-count { display: none; }
+}
+@media (max-width: 1320px) {
+  .ws-map-controls button { padding-left: 6px; padding-right: 6px; }
+  #ws-ils-filter { min-width: 72px; }
+  #ws-vec-btn    { min-width: 63px; }
+  #ws-lbl-btn    { min-width: 70px; }
+  #ws-hist-btn   { min-width: 49px; }
+  #ws-edr-btn    { min-width: 74px; }
+  #ws-edrph-btn  { min-width: 35px; }
+  #ws-fw-btn     { min-width: 36px; }
+  #ws-style-btn  { min-width: 42px; }
+  #ws-lbls-btn   { min-width: 54px; }
+  #ws-rings-btn  { min-width: 58px; }
+  #ws-hover-btn  { min-width: 62px; }
 }
 
 /* Wind barb split button group  [ 🌬 Barbs | Auto ] */
