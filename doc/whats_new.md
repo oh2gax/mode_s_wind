@@ -4,15 +4,16 @@ Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY) and lists what is **New**, what has **Changed** and what is **Fixed**,
 one line each, as things stand at the end of that day. The technical history is in CHANGELOG.md.
 
-## v.27122026 — Windshear page: more wind heights on the finals
+## v.27122026 — Windshear page: more wind heights on the finals; the alert log survives a restart
 
 **New**
 - Windshear map: the **More** button (after *XW*, with *Wind HW*) — a wind value at every 200-ft height of the final that fits, each with its height (*+3 1200 ft*). Zoom in to see them all.
 
 **Fixed**
+- Windshear Alert log: after a restart of the server it showed only the go-arounds. The alerts of the last 24 hours are now kept.
 - Windshear map: on windows about 1400 to 1530 px wide the button bar lay over the zoom buttons.
 
-**Guides:** Windshear guide 2.59.
+**Guides:** Windshear guide 2.60.
 
 ## v.25122026 — Shorter What's new; the technical documentation in one file per page
 

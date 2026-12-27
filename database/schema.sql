@@ -487,6 +487,23 @@ CREATE TABLE IF NOT EXISTS go_arounds (
 );
 CREATE INDEX IF NOT EXISTS idx_go_arounds_ts ON go_arounds(ts);
 
+-- ── ws_alert_log ─────────────────────────────────────────
+-- The Windshear page's alert log (from 2026-12-27; before, in RAM only, so a
+-- restart emptied it and only the go-arounds were left): one row per log line —
+-- an alert when it is raised, a second row when it escalates.  data = the entry
+-- as the page gets it in ws_log of /api/windshear/state (JSON); the row is
+-- written again when the entry gets a stronger value or its confirmation by the
+-- neighbouring landings.  Written by run.py's sweep, read at start-up (the last
+-- 24 h, newest 100).  About 0.4 kB a row (the log itself keeps 100 lines); rows
+-- older than 24 h are deleted at start-up and at most once an hour.
+CREATE TABLE IF NOT EXISTS ws_alert_log (
+    ts    REAL NOT NULL,   -- time the line was logged
+    key   TEXT NOT NULL,   -- the alert: icao:kind:dir (a climb-out icao:dep:kind:dir)
+    lvl   TEXT NOT NULL,   -- adv / wsa / mba
+    data  TEXT NOT NULL,   -- the log entry (JSON)
+    PRIMARY KEY (ts, key, lvl)
+);
+
 -- ── nopos_log ─────────────────────────────────────────────────────────────────
 -- Approach records without a position (from 2026-11-19, collector/
 -- blind_approach.py): one row per event.  kind 'blind' = an arrival without a

@@ -172,6 +172,10 @@ WS_CONFIRM           = 2       # found in this many consecutive analyses before 
 WS_HOLD_SEC          = 600.0   # an alert stays active this long after it was last seen
 WS_LOG_MAX           = 100     # alert log entries kept (newest first)
 WS_LOG_MAX_AGE       = 24 * 3600.0
+# After a restart (from 2026-12-27 the log is stored, see _ws_log_touch): the alert of a flight still
+# on final is raised again by the new process; within this time of its restored entry it joins that
+# entry instead of adding a second line (an approach lasts well under 15 min)
+WS_RESTORE_JOIN_SEC  = 900.0
 CONFIRM_RECHECK_SEC  = 60.0    # how often the landings' ramp alerts are checked against the following ones
 CONFIRM_DELAY_SEC    = 120.0   # … once the confirmation window (shear.CONFIRM_WINDOW_SEC) and this have passed
 DEP_RWY_TRACK_TOL    = 25.0    # ° — a climb-out's initial track vs the runway direction
@@ -489,6 +493,11 @@ class WindshearTracker(BlindApproachMixin):
         self._ws_active: dict[str, dict] = {}
         self._ws_hits:   dict[str, int]  = {}
         self._ws_log:    list[dict]      = []
+        # The log is stored (from 2026-12-27; before, RAM only — a restart emptied it and left only
+        # the go-arounds): entries added or changed since the last take_ws_log_changes() (run.py
+        # writes them to the ws_alert_log table in its sweep), and the entries read back at start
+        self._ws_log_dirty:    list[dict] = []
+        self._ws_log_restored: set        = set()      # (ts, id, lvl) of the entries from the table
         self._cf_last:   float           = 0.0   # last confirm_pending() run
         self._ws_seen_n: dict[str, int]  = {}
         # GNSS gate (from 2026-11-04): events not raised because the flight's
@@ -1292,7 +1301,8 @@ class WindshearTracker(BlindApproachMixin):
             for key in [key for key, ev in self._ws_active.items() if now - ev["tl"] > WS_HOLD_SEC]:
                 del self._ws_active[key]
             while self._ws_log and now - self._ws_log[-1]["ts"] > WS_LOG_MAX_AGE:
-                self._ws_log.pop()
+                old = self._ws_log.pop()
+                self._ws_log_restored.discard((old.get("ts"), old.get("id"), old.get("lvl")))
             for key in [key for key, t in self._ws_unv.items() if now - t > WS_LOG_MAX_AGE]:
                 del self._ws_unv[key]
             for k in [k for k in self._ws_seen_n if k not in self._state]:
@@ -2029,6 +2039,7 @@ class WindshearTracker(BlindApproachMixin):
                         le = next((e for e in self._ws_log if e["id"] == key and e["lvl"] == lv), None)
                         if le is not None:
                             le.update({k: v for k, v in ev.items() if k not in ("ts", "tl")})
+                            self._ws_log_touch(le)
                 else:
                     cur["tl"] = now
         for key in [key for key in hits if key.startswith(pre) and key not in keys_now]:
@@ -2282,11 +2293,55 @@ class WindshearTracker(BlindApproachMixin):
         with self._lock:
             self._dep_refs = sorted((r for r in records if r.get("prof")), key=lambda e: e["ts"])
 
+    def _ws_log_touch(self, le: dict) -> None:
+        """Mark a log entry as new or changed (lock held): it is written to
+        the ws_alert_log table by the next sweep (take_ws_log_changes)."""
+        if not any(d is le for d in self._ws_log_dirty):
+            self._ws_log_dirty.append(le)
+
+    def take_ws_log_changes(self) -> list:
+        """The log entries added or changed since the last call, as copies
+        (run.py stores them: one row per entry, key (ts, id, lvl))."""
+        with self._lock:
+            out = [dict(e) for e in self._ws_log_dirty]
+            self._ws_log_dirty = []
+        return out
+
+    def preload_ws_log(self, entries: list) -> int:
+        """The alert log of the last 24 h from the ws_alert_log table (run.py
+        at start-up), so the Windshear page's log is the same after a restart.
+        Returns the number of entries taken."""
+        now = time.time()
+        with self._lock:
+            have = {(e.get("ts"), e.get("id"), e.get("lvl")) for e in self._ws_log}
+            new = [dict(e) for e in entries
+                   if isinstance(e, dict) and e.get("id") and e.get("lvl") and e.get("kind")
+                   and isinstance(e.get("ts"), (int, float)) and 0 <= now - e["ts"] <= WS_LOG_MAX_AGE
+                   and (e["ts"], e["id"], e["lvl"]) not in have]
+            self._ws_log = sorted(new + self._ws_log, key=lambda e: e["ts"], reverse=True)[:WS_LOG_MAX]
+            kept = {(e["ts"], e["id"], e["lvl"]) for e in self._ws_log}
+            self._ws_log_restored |= {(e["ts"], e["id"], e["lvl"]) for e in new} & kept
+            return len(self._ws_log_restored)
+
     def _ws_log_add(self, ev: dict) -> None:
+        # After a restart the alert of a flight still on final is raised again: it joins the entry
+        # read back from the table (same alert, logged up to WS_RESTORE_JOIN_SEC before) — no second
+        # line, as there would have been none without the restart.  A higher level than the stored
+        # one is an escalation and gets its line; a stronger value at the same level updates it.
+        if self._ws_log_restored:
+            le = next((x for x in self._ws_log
+                       if x["id"] == ev["id"] and (x["ts"], x["id"], x["lvl"]) in self._ws_log_restored
+                       and 0 <= ev["tl"] - x["ts"] <= WS_RESTORE_JOIN_SEC), None)
+            if le is not None and _shear.LEVELS.index(le["lvl"]) >= _shear.LEVELS.index(ev["lvl"]):
+                if le["lvl"] == ev["lvl"] and (ev.get("sc") or 0) > (le.get("sc") or 0):
+                    le.update({k: v for k, v in ev.items() if k not in ("ts", "tl")})
+                    self._ws_log_touch(le)
+                return
         e = dict(ev)
         e["ts"] = ev["tl"]
         self._ws_log.insert(0, e)
         del self._ws_log[WS_LOG_MAX:]
+        self._ws_log_touch(e)
         if ev["kind"] == "ramp":
             log.info("Windshear %s: %s — %s (%s) RWY %s %+.0f kt over %d m (%.0f kt per 1 km) %s→%s ft "
                      "(seen by %s of %s earlier landings)",
@@ -2342,6 +2397,7 @@ class WindshearTracker(BlindApproachMixin):
                         le["cf"], le["cfn"] = cf["b"] + cf["a"], cf["nb"] + cf["na"]
                         le["cfc"] = _shear.confirmed(le["cf"], le["cfn"])
                         le["cfin"] = True
+                        self._ws_log_touch(le)
         return done
 
     def _shear_report(self, rough: dict | None, runway: str | None,

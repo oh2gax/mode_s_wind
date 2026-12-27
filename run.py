@@ -375,11 +375,64 @@ def _windshear_sweep(
             upd = tracker.confirm_pending(now)
             if upd:
                 _write_shear_updates(upd)
+            # the alert log's new and changed entries → ws_alert_log (from 2026-12-27)
+            chg = tracker.take_ws_log_changes()
+            if chg:
+                _store_ws_log(chg)
             health.beat("ws_sweep")
         except Exception as exc:
             log.debug("Windshear sweep error: %s", exc)
             health.fail("ws_sweep", "windshear sweep failed")
         time.sleep(3)
+
+
+_WS_LOG_PRUNED = [0.0]
+
+
+def _store_ws_log(entries: list) -> None:
+    """The windshear alert log's new and changed entries → the ws_alert_log
+    table (sweep thread; one row per log line, key (ts, id, lvl), the entry as
+    JSON), so the Windshear page's log survives a restart.  Rows older than
+    24 h — the log's own range — are deleted here at most once an hour."""
+    from database.db import get_db
+    try:
+        db = get_db()
+        db.executemany("INSERT OR REPLACE INTO ws_alert_log (ts, key, lvl, data) VALUES (?,?,?,?)",
+                       [(e["ts"], e["id"], e["lvl"], json.dumps(e, separators=(",", ":"), default=str))
+                        for e in entries])
+        now = time.time()
+        if now - _WS_LOG_PRUNED[0] > 3600:
+            _WS_LOG_PRUNED[0] = now
+            db.execute("DELETE FROM ws_alert_log WHERE ts < ?", (now - 86400,))
+        db.commit()
+    except Exception as exc:                              # noqa: BLE001
+        log.warning("Windshear alert log not stored: %s", exc)
+
+
+def _preload_ws_log(ws_tracker) -> None:
+    """Windshear alerts of the last 24 h from the ws_alert_log table → the
+    tracker's alert log, so the Windshear page shows them also after a restart
+    (as the go-arounds, _preload_ga_events)."""
+    from database.db import get_db
+    try:
+        db = get_db()
+        t0 = time.time() - 86400
+        db.execute("DELETE FROM ws_alert_log WHERE ts < ?", (t0,))
+        db.commit()
+        _WS_LOG_PRUNED[0] = time.time()
+        rows = db.execute("SELECT data FROM ws_alert_log WHERE ts >= ? ORDER BY ts DESC LIMIT 100",
+                          (t0,)).fetchall()
+        ents = []
+        for r in rows:
+            try:
+                ents.append(json.loads(r[0]))
+            except Exception:                             # noqa: BLE001
+                pass
+        n = ws_tracker.preload_ws_log(ents)
+        if n:
+            log.info("Windshear alert log: %d alerts of the last 24 h restored", n)
+    except Exception as exc:                              # noqa: BLE001
+        log.debug("Windshear alert log not pre-loaded: %s", exc)
 
 
 def _write_shear_updates(upd: list) -> None:
@@ -1541,6 +1594,7 @@ def main() -> None:
     _preload_dep_refs(ws_tracker)
     _seed_ws_day(ws_tracker)
     _preload_ga_events(ws_tracker)
+    _preload_ws_log(ws_tracker)
 
     # Departure climb-out profiles (collector/departures.py); optional
     # DEPARTURE_PROFILES = False turns the capture off

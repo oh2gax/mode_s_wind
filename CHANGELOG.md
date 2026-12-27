@@ -8,7 +8,27 @@ This file keeps the technical detail of every change; `doc/whats_new.md` is its 
 
 ---
 
-## v.27122026 — 2026-12-27 (Windshear page: the More button — a wind value at every 200-ft height of the finals that fits; the map bar clears the zoom buttons at every width)
+## v.27122026 — 2026-12-27 (Windshear page: the More button — a wind value at every 200-ft height of the finals that fits; the map bar clears the zoom buttons at every width; the alert log is kept over a restart)
+
+### The Windshear Alert log is kept over a restart (`collector/windshear.py`, `run.py`, `database/schema.sql`)
+
+- **What was wrong.** The alerts of the log were in the tracker's RAM only (`_ws_log`, up to 100 lines, 24 h). A restart of the service emptied it; only the go-arounds came back, because they are stored (`go_arounds`, from 25 Oct). After a restart the log so read as if there had been no alerts.
+- **Why not from the stored reports.** The report of a flight (`shear_json`) is the analysis of the whole flight after it ended: one level per flight, at the landing time. The log lines are the live alerts — raised while the aircraft is on final, with a second line at an escalation. A log rebuilt from the reports would not be the log that was lost. So the log itself is stored.
+- **New table `ws_alert_log`** (`database/schema.sql`, created at the first start): `ts`, `key` (the alert, `icao:kind:dir`), `lvl`, `data` (the entry as JSON, as the page gets it), primary key (`ts`, `key`, `lvl`). One row per log line, about 0.4 kB (403 bytes on average in the test).
+- **Writing** (`collector/windshear.py`, `run.py`). The tracker marks an entry (`_ws_log_touch()`) when it is added, when it gets a stronger value at the same level, and when its confirmation by the neighbouring landings is final. The sweep in `run.py` (every 3 s) takes the marked entries (`take_ws_log_changes()`) and writes them with `INSERT OR REPLACE` (`_store_ws_log`); with no alert nothing is written. Rows older than 24 h are deleted at start-up and at most once an hour.
+- **Reading** (`run.py` `_preload_ws_log`, after the go-arounds): the last 24 h, newest 100, to `preload_ws_log()`. A row that cannot be read is skipped. The app log has one line, *Windshear alert log: N alerts of the last 24 h restored*.
+- **An aircraft on final across the restart.** The new process finds its alert again. Within 900 s (`WS_RESTORE_JOIN_SEC`) of the restored line of the same alert it joins that line: no second line; a stronger value at the same level updates the line; a higher level is an escalation and gets its line; a lower level adds nothing. The alert is active again for the banner and the strips.
+- **Not changed**: the page, the API's fields, the log without a restart, the go-arounds. The alerts lost in restarts before this version do not come back.
+- **Tests** (a test database; the live detection `_live_shear` run on the stored reply series of 60 landings of the data copy of 5 Dec that had a report of advisory level or higher, the replies given in seven portions as the sweep sees them; 27 checks, all passed):
+  - an old database (made with the schema of before) gets the table at start and keeps its rows; a new one has it;
+  - the detection raised 42 log lines (41 advisories, 1 alert); they are handed out once and give 42 rows;
+  - the final confirmation (`confirm_pending`, 58 reports) marks the 42 lines and replaces their rows, no new rows; a stronger value through `_apply_events` updates one line and its row;
+  - a new tracker reading the table has the same log, entry for entry (compared as JSON), with nothing marked for writing; `/api/windshear/state` of an app built on it gives the same 42 lines and no active alert;
+  - the last flight run again on the new tracker: the log stays at 42 lines and the alert is active; a flight whose line is older than the join time gets a new line (42 → 43);
+  - after a restart, the same level adds no line, a stronger value updates the restored line, a higher level adds one, a lower level none; without a restart two alerts of one aircraft 13 min apart are two lines, as before;
+  - 130 rows: the newest 100 are read (3 damaged ones among them skipped); rows of 25 h and 30 h are deleted at start and not shown; the hourly delete works and is not repeated within the hour; a restored line leaves the log when it is 24 h old;
+  - a database without the table: a warning in the app log, an empty log, no error;
+  - on the page (test server in the state after a restart, 40 landings over 16 h and one go-around stored before it): 29 alert lines and the go-around, the messages those of before the restart in the same order, the older ones dimmed; with the restore switched off, the go-around alone — what the page showed until now.
 
 ### More heights on the Windshear map (`static/js/windshear.js`, `web/templates/windshear.html`, `static/css/style.css`)
 
@@ -34,7 +54,7 @@ This file keeps the technical detail of every change; `doc/whats_new.md` is its 
 
 ### Documents
 
-- `doc/tech/windshear.md` (the Wind button paragraph: the More button, the bar's widths), `doc/Windshear_User_Guide.pdf` **2.59** (37 pages: a paragraph *More heights* and Figure 29, a picture from the test server with the stored landings of 4 Dec moved to the present; the window widths in the text), `doc/guides.md`, `doc/whats_new.md`.
+- `doc/tech/windshear.md` (the Wind button paragraph: the More button, the bar's widths; the alert log paragraph: the log over a restart), `doc/tech/database.md` (the table `ws_alert_log`), `doc/Windshear_User_Guide.pdf` **2.59** (37 pages: a paragraph *More heights* and Figure 29, a picture from the test server with the stored landings of 4 Dec moved to the present; the window widths in the text) and **2.60** (the alert log section: kept over a restart), `doc/guides.md`, `doc/whats_new.md`.
 
 ## v.25122026 — 2026-12-25 (Documentation: the README split into a front page and one reference file per page in doc/tech/; What's new in a short form)
 

@@ -98,7 +98,7 @@ All views of the **Sounding page** and the **Wind Map** page, with the physics b
 
 ## Windshear detection and the Windshear page
 file: Windshear_User_Guide.pdf
-version: 2.59
+version: 2.60
 date: 2026-12-27
 pages: 37
 open: windshear
@@ -115,7 +115,7 @@ How MODE-S Wind finds low-level windshear from the aircraft's own Mode S replies
 - **Turbulence (EDR)** (research): the ICAO turbulence measure of every landing and departure from the aircraft's own replies (departures up to 5 000 ft), the **EDR + WS** and **ACI + EDR** views and the Approach History **EDR** view with its filter
 - **METAR and pilot reports**: the METAR windshear groups (`WS R22L`) and the pilot reports (ARS, WXREP) near the airport on the ACI + windshear view, and the Approach History's **Reports** list with the archive of windshear METARs
 - **Any day in the chart window**: the ACI, WS, EDR, BL and ST views for a chosen date (yesterday or any stored day) instead of the last hours, with the WS and ST views of 2 November 2026
-- **New in 2.59** (27 Dec 2026): the **More** button — with *Wind HW* a wind value at every 200-ft height of the final that fits on the map, each with its height (`+3 · 16R 1200 ft`), with a picture
+- **New in 2.59 and 2.60** (27 Dec 2026): the **More** button — with *Wind HW* a wind value at every 200-ft height of the final that fits on the map, each with its height (`+3 · 16R 1200 ft`), with a picture (2.59); the alert log is kept over a restart of the server (2.60)
 - **New in 2.58** (21 Dec 2026): the **XW** button — the median crosswind after each wind value on the finals (`+3 · 17R`: 17 kt from the right), with a picture
 - **New in 2.56 and 2.57**: the figure of the **Wind** button has a second picture from the live page — 19 Dec 2026, runways 04L and 04R, the band grey and violet (a tailwind higher up) under the EDR lines (2.56); a value that rounds to zero is written 0 (2.57)
 - **New in 2.55**: the chart views ACI, WS and EDR can show all flights, only the landings or only the departures (**All / App / Dep**)
