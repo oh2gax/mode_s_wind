@@ -17,7 +17,7 @@ one line each, as things stand at the end of that day. The technical history is 
 **Fixed**
 - Turbulence (EDR): a single reply with a wrong ground speed could turn a calm landing or departure into *severe* (a landing in fog on 17 Dec showed EDR 1.06). Such a reply is now left out; the five stored flights concerned are computed again at the first start.
 
-**Guides:** Windshear guide 2.61, Statistics guide 1.39 (a quiet sky), Own multilateration study log 1.14 (the receiver that moved indoors: its clock before and after).
+**Guides:** Sounding guide 3.18 (the Climate view), Windshear guide 2.61, Statistics guide 1.39 (a quiet sky), Own multilateration study log 1.14 (the receiver that moved indoors: its clock before and after).
 
 ## v.27122026 — Windshear page: more wind heights on the finals; the alert log survives a restart
 

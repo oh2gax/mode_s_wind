@@ -152,6 +152,8 @@ Faint cells rest on fewer than 3 replies. Pink ▼ at the top mark the Jokioinen
 - **By surface wind** — 12 sectors of 30° (the first centred on north) × 6 rings (1–4, 5–9, 10–14, 15–19, 20–24, ≥ 25 kt) and a centre disc for calm or variable; the wind is the last METAR at most 60 min before the landing (`METAR_MAX_AGE`; for an hourly measure the METAR at the middle of the hour). All landings or one runway (dashed line: the runway, mark: its headwind side). For the two wind measures the diagram is the frequency of the wind itself; for landings the share of the runway's landings in each cell; for runway in use the most used runway per cell.
 - A cell or bar on fewer than `MIN_N` samples (5 for a value, 20 landings for a share, 10 hours for an hourly measure) is drawn faint. Hover gives the numbers everywhere.
 
+User guide: Section 10 of [`doc/Sounding_Page_User_Guide.pdf`](../Sounding_Page_User_Guide.pdf) (from version 3.18; the Calendar is Section 9 there).
+
 **Landings only**: the departures' records are purged after 90 days, the landings never. **Nothing is written** (no new table, no extra load on the SD card). The server keeps the landings (about 45 000 tuples in December 2026) and the METARs (arrays, about 2 MB) in memory after the first request and then reads only the new rows by `id`; a landing of the last 15 minutes is read again every time (its report can still be confirmed), and all landings once a day (a stored record can be recomputed, as the EDR was on 28 Dec). First request about 1 s on the test machine (longer on the Pi), the following ones 0.05–0.1 s; an answer is cached for 10 minutes and is 5–20 kB gzipped. The view was first built as a tab of the Statistics page on the same day and moved here (the Statistics page is about the receivers, Mode S / ADS-B and MLAT). Tests: `t_climate.py` (39 checks: every measure against the tables read directly, bins, incremental reading, cache, empty and missing tables) and `t_sclim.js` (36 checks in the browser: the order of the view buttons, the Calendar in its new place, every measure, tooltips against the API, the controls and what is remembered — the page reopens in Climate — Refresh, the other views and back, themes, a narrow window, without Full view, and the Statistics page as before).
 
 #### Sonde check
@@ -203,7 +205,7 @@ The first week (25 Oct – 1 Nov 2026): the Mode S temperatures of the airport w
 - **Windshear** page, the BL chart: the **Mast** button (see [Boundary layer](windshear.md#boundary-layer-from-29-oct-2026)).
 - **Phone** (`/app`): its own **Mast** view, and mast switches in the Time–height, EDR · WS · ACI · ST and ILS options (see [Mobile view](mobile.md#mobile-view--app)).
 
-User guide (from 5 Nov 2026, version 3.11; Section 9 from version 3.12): Section 9 of [`doc/Sounding_Page_User_Guide.pdf`](../Sounding_Page_User_Guide.pdf) — the Mast view, the mast in the time–height section and on the Skew-T, with figures of the night inversion of 3–4 November 2026 (drawn again in version 3.13 with the corrected inversion top).
+User guide (from 5 Nov 2026, version 3.11; Section 9 from version 3.12, Section 8 from version 3.18): Section 8 of [`doc/Sounding_Page_User_Guide.pdf`](../Sounding_Page_User_Guide.pdf) — the Mast view, the mast in the time–height section and on the Skew-T, with figures of the night inversion of 3–4 November 2026 (drawn again in version 3.13 with the corrected inversion top).
 
 #### Upper-level temperature correction (learnt from MEPS)
 

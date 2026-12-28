@@ -6,7 +6,7 @@
 
 ### Wind Map  `/windmap`
 
-User guide with screenshots and examples (Section 10 of the Sounding page guide): [`doc/Sounding_Page_User_Guide.pdf`](../Sounding_Page_User_Guide.pdf).
+User guide with screenshots and examples (Section 11 of the Sounding page guide): [`doc/Sounding_Page_User_Guide.pdf`](../Sounding_Page_User_Guide.pdf).
 
 A gridded horizontal wind and temperature map built from the observations stored in the database: one wind barb per grid cell, averaged over the aircraft that crossed the cell in the chosen level band and period. It shows the horizontal structure that the area profile (one column within 150 km) averages away — where the jet core lies, how the wind changes across the region, and with **ΔT** the warm and cold air masses and frontal zones.
 
