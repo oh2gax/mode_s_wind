@@ -2744,12 +2744,13 @@ const WR_COND_RANGES     = [3, 6, 12, 24];   // Cond chart range options (h), cy
 let wrCondHours          = WR_COND_RANGES.includes(Number(localStorage.getItem('ms_ws_wr_cond_h')))
                            ? Number(localStorage.getItem('ms_ws_wr_cond_h')) : 12;   // Cond chart range (first visit 12 h)
 // Half width (from 30 Oct 2026): the ½ button makes the chart views half as wide, leaving
-// more of the map (and the ATC style) free; their range then goes up to 12 h (3 → 6 → 12 h)
+// more of the map (and the ATC style) free.  Until 28 Dec 2026 their range then went up to
+// 12 h only; now 1 d as at full width (a chosen day was drawn at half width all along)
 // which flights the ACI / WS / EDR charts show (from 2026-12-19): all, landings only, departures only
 const WR_PHASES = ['all', 'app', 'dep'], WR_PHASE_TXT = { all: 'All', app: 'App', dep: 'Dep' };
 let wrPhase              = (() => { try { const v = localStorage.getItem('ms_ws_wr_phase'); return WR_PHASES.includes(v) ? v : 'all'; } catch (_) { return 'all'; } })();
 let wrHalf               = (() => { try { return localStorage.getItem('ms_ws_wr_half') === '1'; } catch (_) { return false; } })();
-const wrRanges           = () => (wrHalf ? WR_COND_RANGES.filter(h => h <= 12) : WR_COND_RANGES);
+const wrRanges           = () => WR_COND_RANGES;      // the same at half width (from 2026-12-28)
 // A chosen UTC day in the chart views (from 2026-11-03): '' = live (the rolling range), else
 // 'YYYY-MM-DD' — the ACI, WS, EDR, BL and ST charts then show that day 00–24 UTC (not saved)
 let wrDate               = '';
@@ -2757,7 +2758,6 @@ let wrDateGa             = [];     // the go-arounds of that day (/api/windshear
 const wrDayEnd   = () => Date.parse(wrDate + 'T00:00:00Z') / 1000 + 86400;          // Unix s
 const wrHours    = () => (wrDate ? 24 : wrCondHours);
 const wrDayLabel = () => { const [y, m, d] = wrDate.split('-'); return `${+d}.${+m}.${y}`; };
-if (wrHalf && wrCondHours > 12) wrCondHours = 12;
 let wrCondEntries        = [];     // landings with a conditions index (last 6 h), newest first
 let wrCondFetchedMs      = 0;
 let wrAphEntries         = [];     // all landings of the chart range (ACI + WS view: also those without an index)
@@ -3308,8 +3308,8 @@ function _syncWrViewBtns() {
     // an icon (from 2026-11-01, was ½), as the Approach History's: the panel is at the
     // right, so » narrows it towards the right edge and « widens it again
     halfBtn.innerHTML = wrHalf ? '&laquo;' : '&raquo;';
-    halfBtn.title = wrHalf ? 'Full width — the chart over the whole panel width again (range up to 1 day). Remembered in the browser.'
-                           : 'Half width — the chart half as wide, so more of the map is free (range up to 12 h); click again for the full width. Remembered in the browser.';
+    halfBtn.title = wrHalf ? 'Full width — the chart over the whole panel width again. Remembered in the browser.'
+                           : 'Half width — the chart half as wide, so more of the map is free; click again for the full width. Remembered in the browser.';
     halfBtn.setAttribute('aria-label', wrHalf ? 'Full width' : 'Half width');
   }
   const blBtn = document.getElementById('ws-bl-field-btn');
@@ -3375,20 +3375,14 @@ if (_wrPhaseBtn) {
     drawWindrose();           // the data are the same — only what is drawn changes
   });
 }
-// » (½ until 2026-11-01): the chart views half as wide (up to 12 h); « again: full width
+// » (½ until 2026-11-01): the chart views half as wide; « again: full width
 const _wrHalfBtn = document.getElementById('ws-wr-half-btn');
 if (_wrHalfBtn) {
   _wrHalfBtn.addEventListener('click', () => {
     wrHalf = !wrHalf;
     try { localStorage.setItem('ms_ws_wr_half', wrHalf ? '1' : '0'); } catch (_) { /* private mode */ }
-    let refetch = false;
-    if (wrHalf && wrCondHours > 12) {
-      wrCondHours = 12; refetch = true;
-      try { localStorage.setItem('ms_ws_wr_cond_h', '12'); } catch (_) { /* private mode */ }
-    }
-    _syncWrViewBtns();
+    _syncWrViewBtns();                 // the range stays as chosen (1 d too, from 2026-12-28)
     drawWindrose();
-    if (refetch) fetchCondData();
     if (typeof wsCanvas !== 'undefined') wsCanvas.redraw();   // the ATC labels keep clear of the panel
   });
 }

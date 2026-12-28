@@ -98,8 +98,8 @@ All views of the **Sounding page** and the **Wind Map** page, with the physics b
 
 ## Windshear detection and the Windshear page
 file: Windshear_User_Guide.pdf
-version: 2.60
-date: 2026-12-27
+version: 2.61
+date: 2026-12-28
 pages: 37
 open: windshear
 
@@ -115,6 +115,7 @@ How MODE-S Wind finds low-level windshear from the aircraft's own Mode S replies
 - **Turbulence (EDR)** (research): the ICAO turbulence measure of every landing and departure from the aircraft's own replies (departures up to 5 000 ft), the **EDR + WS** and **ACI + EDR** views and the Approach History **EDR** view with its filter
 - **METAR and pilot reports**: the METAR windshear groups (`WS R22L`) and the pilot reports (ARS, WXREP) near the airport on the ACI + windshear view, and the Approach History's **Reports** list with the archive of windshear METARs
 - **Any day in the chart window**: the ACI, WS, EDR, BL and ST views for a chosen date (yesterday or any stored day) instead of the last hours, with the WS and ST views of 2 November 2026
+- **New in 2.61** (28 Dec 2026): the chart views keep the range of one day at half width
 - **New in 2.59 and 2.60** (27 Dec 2026): the **More** button — with *Wind HW* a wind value at every 200-ft height of the final that fits on the map, each with its height (`+3 · 16R 1200 ft`), with a picture (2.59); the alert log is kept over a restart of the server (2.60)
 - **New in 2.58** (21 Dec 2026): the **XW** button — the median crosswind after each wind value on the finals (`+3 · 17R`: 17 kt from the right), with a picture
 - **New in 2.56 and 2.57**: the figure of the **Wind** button has a second picture from the live page — 19 Dec 2026, runways 04L and 04R, the band grey and violet (a tailwind higher up) under the EDR lines (2.56); a value that rounds to zero is written 0 (2.57)
@@ -124,9 +125,9 @@ How MODE-S Wind finds low-level windshear from the aircraft's own Mode S replies
 
 ## Mode S & ADS-B and the Statistics page
 file: Statistics_User_Guide.pdf
-version: 1.36
-date: 2026-12-05
-pages: 26
+version: 1.37
+date: 2026-12-28
+pages: 27
 open: stats
 
 What the receiver hears from the aircraft, and how to read and use the **Statistics** page.
@@ -137,6 +138,7 @@ What the receiver hears from the aircraft, and how to read and use the **Statist
 - **Aircraft as sensors** (new in 1.16): the aircraft types compared as wind sensors — heading offset, direction-dependent heading error, flight-to-flight spread and wind difference from the others
 - **More receivers** (from 2 Nov 2026): the receiver row — **All receivers** (every receiver's replies, each once: what the weather uses) and each receiver's own tab; how the cloud server merges them (one time scale, each reply once, late and too-late frames); the *Receivers · merged* panel and a receiver's own panel; a feed dot per receiver; and who sees which receiver — everyone *All receivers*, the owners their own (**yours**), Full view every receiver
 - **Radio horizon** (new in 1.18): how far aircraft at lower levels are heard compared with the standard radio horizon, by the hour over 7 days — what ducting is, how the reach is counted, the levels *Normal* / *Extended* / *Ducting*, the marks for surface inversions, and why the reach is far below 1 on an ordinary day
+- **A quiet sky is not a fault** (new in 1.37): the Feed dot stays green when no aircraft is in range — the receiver answers and its own aircraft list is nearly empty — instead of warning after 30 seconds and showing a fault after 10 minutes
 - **The MLAT tab** (for users with the MLAT right; new in 1.35: an aircraft that reports no speed stays unresolved while the arrival times have a second solution, a creeping unresolved track is not drawn (from 1.36 also when it has a second candidate), the error charts leave out aircraft whose position does not fit, and how good the positions of aircraft without a position are; new in 1.33: a figure of the Map view from the live page; new in 1.32: *no position · says so* for aircraft that report it themselves, the band of the GPS-time chart, the Charts figures in the present arrangement; new in 1.31: the table of positions that do not fit for 24 h and 7 d, with the column *Position moved*; new in 1.28: the new panels of the Charts view — the clock through the period, what became of the replies, whether the stated error is right, positions that do not fit the receivers' timing, which receivers hear a reply together, day by day — and the grid's three choices on the map; new in 1.26 and 1.27: the line in the *Position fixes* window that says when no positions can be made and why, and the clock carried over short gaps; new in 1.19 to 1.25: the map's trails up to 24 hours, the accuracy grid's period, its Traffic window, which can stand over the map or beside it, its two lists *Now* and *Flights* and what the columns mean, the replay of the last 24 hours, Solo, Show Sel Alt and the levels on the QNH): how positions come from the receivers' time stamps with two receivers that have GPS time and one that has not, the two possible positions, what two receivers alone can do; the *Recorder*, *Map* and *Charts* views and the new *GPS time of the receivers* panel
 - What you can analyse: the sample rate of the wind data, changes in the ground system, the aircraft fleet, receiver, antenna and data quality, ACAS activity — and the limitations of a passive receiver
 
@@ -251,9 +253,9 @@ The aircraft's winds and temperatures in the lowest 300 m against the FMI's 327-
 
 ## Own multilateration from Mode S replies (study log)
 file: MODE_S_Own_Multilateration_Study.pdf
-version: 1.13
-date: 2026-12-05
-pages: 39
+version: 1.14
+date: 2026-12-28
+pages: 41
 
 How a small network of receivers learns to locate aircraft by itself, from the tiny differences in the time at which the receivers hear the same Mode S reply — a study log that explains each step as it is taken, for readers who know Mode S and ADS-B from the receiving side. The positions are for study only; the map and charts of the *MLAT* tab are for users with the MLAT right.
 
@@ -265,6 +267,7 @@ How a small network of receivers learns to locate aircraft by itself, from the t
 - **Calibrating the receivers from the traffic**: positions that lay too far out, one fit for all the possible causes, an antenna with a blocked side that behaves as if it stood elsewhere, strong replies stamped early, and why a receiver's own GPS position is not a survey
 - **The second day**: the antenna sites surveyed again; the calibration checked on a morning it had not seen (positions that lay up to 350 m too far out are now within 8 m at every distance); why the positions stopped for minutes in thin traffic, and the clock line from one reference aircraft that fills a third of those gaps
 - **The tuning round** (new in 1.12): how good are the positions of aircraft that send no position? Measured by hiding the positions of some aircraft from the calculation — for an aircraft that reports neither position nor speed, one in eight of the positions shown as certain was more than 3 km wrong; why (the other possible place had been left out), what was changed, what it costs, and a replay that lacked one of the system's inputs
+- **A month on, and the receiver that moved indoors** (new in 1.14): the engine three weeks after the last change, and RX-02 (an AirSpy R2 on a Raspberry Pi) before and after its move from an outdoor enclosure to a room — its clock rate against GPS time went from −135 to +63 parts per billion, outdoors it followed the temperature (15 ns/s over a day in the median, up to 69), indoors it is half as restless and creeps 1.3 ns/s a day; what that changes for the positions (practically nothing: the clock is fitted again every few seconds) and what it means for the planned GPS-disciplined oscillator
 - **The first night after the changes** (new in 1.13): the corrected calculation checked on the server's own stored tracks and against a replay of the same recorded hours — creeping tracks shown as certain 957 → 1, the price as measured; and the creeping tracks that were left, all with a second candidate: wrong 200 times for each time right, and now left out as well
 - **The fifth day: lost in the turns** (new in 1.10; the limits drawn in afterwards in 1.11): why an aircraft often vanished from the map in a sharp turn near the airport — a motion check that compared an average over many seconds with the report of the moment, its correction and the replay before and after — and the part that is reception
 - **The aircraft say it themselves** (new in 1.9): an aircraft that has lost its satellite position goes on sending position messages with type code 0, "no position" — nine in ten missing positions in the recording come with them; shown in the Traffic lists and the Charts view, and as a marker on the GPS pages

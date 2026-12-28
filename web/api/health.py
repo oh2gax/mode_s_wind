@@ -56,6 +56,19 @@ open, and logged.
 from __future__ import annotations
 
 DECODE_MIN_EHS = 8            # EHS aircraft in 10 min before "no / few winds" is judged
+# A quiet sky is not a fault (from 28 Dec 2026).  Until then the main receiver's dot judged the
+# silence alone: 30 s without a message was a warning and 10 min a fault ("receiver or network
+# down?").  On four nights of December 2026 (19, 20, 22 and 28 Dec, 00–02 UTC) that fired six
+# times with nothing wrong — no aircraft was in range for 10 to 25 minutes — and the dot went
+# ok → warn 124 times in the month.  The receiver's own aircraft list is polled every 2 s over
+# the same link; when it has answered within QUIET_LIST_SEC with no failed round since, and
+# holds at most QUIET_LIST_MAX aircraft, the receiver and the link are alive and the receiver
+# itself has (nearly) nothing in sight: the dot stays green, "Quiet sky".  With more aircraft
+# in the list the silence is the feed's, not the sky's, and the old rule applies (the count is
+# then in the text).  QUIET_LIST_MAX is a choice, not a measurement: the list's size is not
+# stored, so how many entries it holds in a quiet minute is not known yet.
+QUIET_LIST_SEC = 15
+QUIET_LIST_MAX = 5
 DECODE_FEW_SEC = 30 * 60      # "few winds" warns only after this long (from 13 Nov 2026): it fired for
 #   3–20 min around 02–03 UTC on most mornings (28 Oct – 13 Nov 2026) — a handful of aircraft,
 #   one or two of them night arrivals with a jammed GNSS whose winds are rightly rejected
@@ -404,6 +417,27 @@ def _regdb_item(now: float) -> dict:
                   "it is looked for every 5 minutes, no restart needed"] + det)
 
 
+def _rx_list(now: float) -> tuple:
+    """(answers, aircraft, quiet) of the main receiver's own aircraft list
+    (collector/radarcape_json.py, heartbeat "json"): answers = a good poll
+    within QUIET_LIST_SEC and no failed round since; aircraft = the entries of
+    that list (None when never polled); quiet = answers with at most
+    QUIET_LIST_MAX aircraft — a silent feed is then a quiet sky (from
+    2026-12-28)."""
+    j = hb.get("json")
+    n = j.get("entries")
+    answers = bool(j.get("ok_ts")) and now - j["ok_ts"] < QUIET_LIST_SEC and not j.get("consecutive")
+    return answers, n, bool(answers and n is not None and n <= QUIET_LIST_MAX)
+
+
+def _quiet_text(age) -> str:
+    return f"Quiet sky — last message {_ago(age)} ago" if age is not None else "Quiet sky — no messages yet"
+
+
+def _quiet_detail(n) -> str:
+    return f"the receiver answers — {n} aircraft in its own list"
+
+
 def _short_rx(rx_id: str) -> str:
     """MODES-RX-02 → RX-02 (the dot's label)."""
     return rx_id[6:] if rx_id.upper().startswith("MODES-") else rx_id
@@ -427,6 +461,9 @@ def _extra_rx_items(items: dict, now: float, up: float) -> list:
         p = mrx.public(10)
         age = p["feed"]["last_frame_age"]
         others = any(x.last_frame and now - x.last_frame < 60 for x in multirx.extras())
+        answers, n_list, quiet = _rx_list(now)
+        if p["feed"].get("down_sec") is not None and p["feed"]["down_sec"] >= 30:
+            quiet = False                       # the reader has no connection: not the sky
         det = [f"{p['feed']['connects']} connection(s) since the server started"]
         if p["feed"]["connected_ts"]:
             det.insert(0, f"connected {_ago(now - p['feed']['connected_ts'])}")
@@ -443,12 +480,20 @@ def _extra_rx_items(items: dict, now: float, up: float) -> list:
                 ("" if ck["state"] != "nogps" else ", no GPS time")
         elif age is None and up < 60:
             st, text = "warn", "Starting"
+        elif quiet:
+            # the receiver answers and has (nearly) nothing in its own list: a quiet sky (from 2026-12-28)
+            st, text = ("ok" if ck["state"] != "nogps" else "warn"), \
+                _quiet_text(age) + ("" if ck["state"] != "nogps" else ", no GPS time")
+            det.append(_quiet_detail(n_list))
         elif others:
             st = "warn"
             text = (f"Silent for {_ago(age)}" if age is not None else (p["feed"]["err"] or "No messages yet")) + \
                 " — the weather from the other receivers only"
         elif age is not None and age < 600:
             st, text = "warn", f"Silent for {_ago(age)}"
+        elif answers:
+            st, text = "err", (f"No messages for {_ago(age)}" if age is not None else "No messages") + \
+                f" although the receiver answers ({n_list} aircraft in its list) — its feed connection?"
         else:
             st, text = "err", (f"No messages for {_ago(age)}" if age is not None else
                                (p["feed"]["err"] or "No messages")) + " — receiver or network down?"
@@ -519,15 +564,22 @@ def evaluate(cfg, ws_tracker=None, wx_cache: dict | None = None) -> dict:
     det = [f"{tot['rate']:.0f} messages/s (10 min)", f"{feed['connects']} connection(s) since the server started"]
     if feed["connected_ts"]:
         det.append(f"connected {_ago(now - feed['connected_ts'])}")
-    if age is None:
+    answers, n_list, quiet = _rx_list(now)
+    if age is None and not (quiet and up > 60):
         items["feed"] = _item("feed", "err" if up > 60 else "warn", "No messages from the receiver yet", det)
-    elif age < 30:
+    elif age is not None and age < 30:
         # the newest complete 10-s slot (after a restart the down time is filled with empty slots)
         last10 = next((v for _, v in reversed(snap["ten"] or []) if v is not None), None)
         rate = last10 / 10 if last10 is not None else tot["rate"]
         items["feed"] = _item("feed", "ok", f"Live — {rate:.0f} messages/s", det)
+    elif quiet:
+        # the receiver answers and has (nearly) nothing in its own list: a quiet sky (from 2026-12-28)
+        items["feed"] = _item("feed", "ok", _quiet_text(age), det + [_quiet_detail(n_list)])
     elif age < 600:
         items["feed"] = _item("feed", "warn", f"Silent for {_ago(age)}", det)
+    elif answers:
+        items["feed"] = _item("feed", "err", f"No messages for {_ago(age)} although the receiver answers "
+                              f"({n_list} aircraft in its list) — its feed connection?", det)
     else:
         items["feed"] = _item("feed", "err", f"No messages for {_ago(age)} — receiver or network down?", det)
 
@@ -558,7 +610,9 @@ def evaluate(cfg, ws_tracker=None, wx_cache: dict | None = None) -> dict:
     det = [f"{ehs} EHS aircraft, {tot['aircraft']} aircraft in 10 min",
            f"winds {m['wind'] / 10:.1f}/min, {m['temp'] / 10:.1f}/min with temperature",
            f"undecodable {100 * bad / tot['msgs']:.1f} %" if tot["msgs"] else "no messages"]
-    if items["feed"]["state"] == "err" or not tot["msgs"]:
+    if items["feed"]["state"] != "err" and not tot["msgs"] and items["feed"]["text"].startswith("Quiet sky"):
+        items["decode"] = _item("decode", "ok", "Nothing to decode — quiet sky", det)      # from 2026-12-28
+    elif items["feed"]["state"] == "err" or not tot["msgs"]:
         items["decode"] = _item("decode", "warn", "Nothing to decode — no messages", det)
     elif ehs >= DECODE_MIN_EHS and pairs >= 100 and m["wind"] == 0:
         items["decode"] = _item("decode", "err", f"{ehs} EHS aircraft heard but no winds computed in 10 min", det)

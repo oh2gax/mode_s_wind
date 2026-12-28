@@ -4,6 +4,17 @@ Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY) and lists what is **New**, what has **Changed** and what is **Fixed**,
 one line each, as things stand at the end of that day. The technical history is in CHANGELOG.md.
 
+## v.28122026 — One day at half width; a quiet night is no longer a fault; turbulence fix
+
+**Changed**
+- Windshear page: the charts (ACI, WS, EDR, BL, ST) can show **1 d** also at half width (before up to 12 h).
+- Statistics, system health: when no aircraft is in range the **Feed** dot stays green and says *Quiet sky* (before amber after 30 s and red after 10 min, as on four nights in December).
+
+**Fixed**
+- Turbulence (EDR): a single reply with a wrong ground speed could turn a calm landing or departure into *severe* (a landing in fog on 17 Dec showed EDR 1.06). Such a reply is now left out; the five stored flights concerned are computed again at the first start.
+
+**Guides:** Windshear guide 2.61, Statistics guide 1.37, Own multilateration study log 1.14 (the receiver that moved indoors: its clock before and after).
+
 ## v.27122026 — Windshear page: more wind heights on the finals; the alert log survives a restart
 
 **New**

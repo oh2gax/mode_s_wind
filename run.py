@@ -708,6 +708,58 @@ def _edr_json(series_blob, dep: bool = False) -> str | None:
     return json.dumps(rec, separators=(",", ":")) if rec else None
 
 
+# maintenance_config: the one-time pass below is done
+EDR_SPIKE_KEY = "edr_spike_backfill"
+
+
+def _edr_spike_backfill(db, el) -> None:
+    """One-time (from 2026-12-28, EDR record version 4): the stored landings
+    and departures whose raw series has a reply with a ground speed standing
+    alone (collector/edr.py _despike — one wrong ground speed made EDR 1.06
+    of a calm landing on 17 Dec 2026) get their turbulence computed again.
+    Every stored series is read once (batches of 100 with short pauses); only
+    the few flights concerned are written.  Marked done in
+    maintenance_config."""
+    from collector import edr as _edr
+    from collector.windshear import WindshearTracker
+    try:
+        if db.execute("SELECT value FROM maintenance_config WHERE key = ?", (EDR_SPIKE_KEY,)).fetchone():
+            return
+    except Exception:                                     # noqa: BLE001  (older database)
+        return
+    t0 = time.time()
+    n_seen = n_spike = n_upd = 0
+    for main, ser in (("approach_history", "approach_series"), ("departure_profiles", "departure_series")):
+        dep = main == "departure_profiles"
+        todo = db.execute(f"SELECT m.id, m.ts, m.icao FROM {main} m WHERE m.edr_json IS NOT NULL "
+                          f"AND EXISTS (SELECT 1 FROM {ser} s WHERE s.ts = m.ts AND s.icao = m.icao) "
+                          f"ORDER BY m.ts DESC").fetchall()
+        for i in range(0, len(todo), 100):
+            upd = []
+            for rid, ts, icao in todo[i:i + 100]:
+                try:
+                    row = db.execute(f"SELECT m.edr_json, s.data FROM {main} m JOIN {ser} s "
+                                     f"ON s.ts = m.ts AND s.icao = m.icao WHERE m.id = ?", (rid,)).fetchone()
+                    n_seen += 1
+                    if not row or not row[1] or not _edr.spike_count(WindshearTracker.decode_series(row[1])):
+                        continue
+                    n_spike += 1
+                    new = _edr_json(row[1], dep) or '{"v":%d,"m":null}' % _edr.VERSION
+                    if new != row[0]:
+                        upd.append((new, rid))
+                except Exception:                         # noqa: BLE001  (a damaged blob)
+                    continue
+            if upd:
+                db.executemany(f"UPDATE {main} SET edr_json = ? WHERE id = ?", upd)
+                db.commit()
+                n_upd += len(upd)
+            time.sleep(0.2)
+    db.execute("INSERT OR REPLACE INTO maintenance_config (key, value) VALUES (?, ?)", (EDR_SPIKE_KEY, "1"))
+    db.commit()
+    el.info("Turbulence (EDR): %d stored flights checked for a lone reply in %.0f s — %d found, %d recomputed",
+            n_seen, time.time() - t0, n_spike, n_upd)
+
+
 def _edr_backfill() -> None:
     """Startup thread (from 2026-10-29): the turbulence (EDR) of the stored
     landings and departures that have a raw reply series but no EDR yet (or
@@ -749,6 +801,7 @@ def _edr_backfill() -> None:
         if n_done:
             el.info("Turbulence (EDR) back-filled for %d landing(s) / departure(s) in %.0f s",
                     n_done, time.time() - t0)
+        _edr_spike_backfill(db, el)
     except Exception as exc:                              # noqa: BLE001
         el.warning("EDR back-fill failed: %s", exc)
 

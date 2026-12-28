@@ -67,6 +67,34 @@ With a value: landings 75.5 → 98.4 %, departures 71.9 → 97.4 %.  Version-2
 records with a value are the same in version 3 and are left as they are
 (KEEP_VERSIONS); run.py _edr_backfill computes only the flights without one.
 
+Record version 4 (28 Dec 2026): a reply whose ground speed stands alone is
+left out.  Now and then one BDS 5,0 reply carries a wrong ground speed (and
+track): on 17 Dec 2026 a landing on 22L in fog and calm had 128 kt among
+replies of 160–154 kt and 92 kt among 130–124 kt, the true airspeed steady.
+The headwind TAS − GS of such a reply is tens of knots off, and the structure
+function, a mean of squares, turns one reply into severe turbulence: that
+landing read EDR 1.06 where the hour's other landings had 0.03–0.11.  The
+test is on the ground speed, not on the headwind: a gust changes the airspeed
+within a second, but the ground speed of an aircraft cannot jump — 10 kt in a
+second or two would be half a g along the flight path.  A reply is dropped
+when its ground speed lies more than SPIKE_KT from the straight line through
+its four neighbours — the two replies before and the two after, all within
+SPIKE_SEC — while each of the four is within SPIKE_FIT_KT of that line (a
+steady deceleration or the acceleration of a climb-out is followed by the
+line) and the four agree in track within TURN_DEG.  All four are needed: a
+line through three points bends to a wrong one at its end, and the good reply
+beside it would be dropped instead; the track condition keeps the rule away
+from the first rows of some climb-out series, which are stale replies of
+another heading (two rows of track 208° before a climb-out on 047°).  The
+record carries "sp", the replies dropped in the height range.  Records of
+versions 2 and 3 with a value are the same in version 4 unless the series has
+such a reply; run.py finds those once (_edr_spike_backfill).  Earlier
+attempts, on the stored series: judging the headwind against the median of
+the neighbours would have dropped, on the gusty 27 Dec, a reply of a departure
+whose airspeed dipped 16 kt for one reply with the ground speed smooth — a
+gust, not a fault; a line through three neighbours, or four without the track
+condition, dropped good replies beside those stale first rows.
+
 compute(series) takes the decoded series (WindshearTracker.decode_series);
 from_blob(blob) the stored blob.  Cheap: only pairs within 400 m are formed.
 """
@@ -76,9 +104,11 @@ from __future__ import annotations
 import bisect
 import math
 
-VERSION = 3                   # 2: duplicate / future-stamped replies dropped (2026-10-31)
+VERSION = 4                   # 2: duplicate / future-stamped replies dropped (2026-10-31)
                               # 3: flights without 100–200 m pairs use 200–400 m ("w": 1, 2026-11-23)
-KEEP_VERSIONS = (2,)          # a stored record of these versions that has a value is unchanged in VERSION
+                              # 4: a reply whose headwind stands alone is dropped ("sp", 2026-12-28)
+KEEP_VERSIONS = (2, 3)        # a stored record of these versions that has a value is unchanged in VERSION
+                              # (version 4: unless its series has a lone reply — run.py _edr_spike_backfill)
 KT = 0.514444                 # kt → m/s
 N0 = 0.35                     # noise floor of D at 100–200 m (m² s⁻²)
 R_MID = math.sqrt(100 * 200)  # 141 m, the middle of the separation bin
@@ -88,6 +118,9 @@ R2_LO, R2_HI = 200.0, 400.0   # the wider pairs (version 3), used only without e
 WIDE_LANDING = (0.40, 1.23)
 WIDE_DEPARTURE = (0.47, 1.51)
 FUTURE_SEC = 3.0              # a reply this much later than one stored after it is mis-stamped
+SPIKE_KT = 10.0               # version 4: a ground speed this far from the line through the neighbours …
+SPIKE_FIT_KT = 3.0            # … while every neighbour lies within this of the line (GS resolution 2 kt) …
+SPIKE_SEC = 12.0              # … the two replies before and the two after, all four within this time
 PIECE_M = 2000.0              # straight piece length
 TURN_DEG = 15.0               # largest track change within a piece
 MIN_REPLIES = 8               # replies per piece
@@ -186,6 +219,39 @@ def _clean(rows: list) -> list:
     return out
 
 
+def _despike(rows: list) -> tuple:
+    """rows (t, tas, gs, alt, trk) in time order, no None → (the rows without
+    the replies whose ground speed stands alone, the rows dropped) (version
+    4).  The four neighbours — two before and two after, all within SPIKE_SEC
+    — must lie on a straight line in time within SPIKE_FIT_KT and agree in
+    track within TURN_DEG; the reply is dropped when it is more than SPIKE_KT
+    off that line.  The airspeed is not judged: it does change that fast in
+    turbulence."""
+    n, keep, gone = len(rows), [], []
+    for i, r in enumerate(rows):
+        js = [j for j in (i - 2, i - 1, i + 1, i + 2) if 0 <= j < n and abs(rows[j][0] - r[0]) <= SPIKE_SEC]
+        nb = [(rows[j][0] - r[0], rows[j][2]) for j in js]
+        if len(nb) == 4 and max(abs((rows[j][4] - rows[js[0]][4] + 180.0) % 360.0 - 180.0) for j in js) <= TURN_DEG:
+            k = len(nb)
+            mt, mg = sum(t for t, _ in nb) / k, sum(g for _, g in nb) / k
+            stt = sum((t - mt) ** 2 for t, _ in nb)
+            b = sum((t - mt) * (g - mg) for t, g in nb) / stt if stt > 1e-9 else 0.0
+            a = mg - b * mt                    # the line's ground speed at the reply's own time
+            if max(abs(g - (a + b * t)) for t, g in nb) <= SPIKE_FIT_KT and abs(r[2] - a) > SPIKE_KT:
+                gone.append(r)
+                continue
+        keep.append(r)
+    return keep, gone
+
+
+def spike_count(series: dict | None) -> int:
+    """How many replies of a decoded series version 4 would drop (any height)
+    — for run.py's one-time pass over the stored flights."""
+    b5 = (series or {}).get("b50") or {}
+    cols = [b5.get(k) or [] for k in ("t", "tas", "gs", "alt", "trk")]
+    return len(_despike(sorted(r for r in _clean(list(zip(*cols))) if None not in r))[1])
+
+
 def compute(series: dict | None, elev_ft: float | None = None, top_ft: float | None = None,
             dep: bool | None = None) -> dict | None:
     """EDR record of one flight from its decoded raw series, or None
@@ -199,8 +265,12 @@ def compute(series: dict | None, elev_ft: float | None = None, top_ft: float | N
     top = HI_FT if top_ft is None else float(top_ft)
     b5 = series.get("b50") or {}
     cols = [b5.get(k) or [] for k in ("t", "tas", "gs", "alt", "trk")]
-    rows = sorted(r for r in _clean(list(zip(*cols)))
-                  if None not in r and LO_FT <= r[3] - elev_ft < top and r[2] > 30)
+    # version 4: the replies with a lone ground speed go first, judged on the whole series (the neighbours of a
+    # reply at the edge of the height range lie outside it)
+    whole, gone = _despike(sorted(r for r in _clean(list(zip(*cols))) if None not in r))
+    in_range = lambda r: LO_FT <= r[3] - elev_ft < top and r[2] > 30
+    rows = [r for r in whole if in_range(r)]
+    n_sp = sum(1 for r in gone if in_range(r))
     if len(rows) < MIN_REPLIES:
         return None
     every = _pieces(rows)
@@ -243,6 +313,8 @@ def compute(series: dict | None, elev_ft: float | None = None, top_ft: float | N
            "pk": max(s["e"] for s in seg), "n": len(pcs), "top": int(top), "seg": seg}
     if wide:
         rec["w"] = 1
+    if n_sp:
+        rec["sp"] = n_sp
     return rec
 
 
