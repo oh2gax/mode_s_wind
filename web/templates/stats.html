@@ -384,14 +384,68 @@
     </div>
   </div>
   {% endif %}
+
+  {# ── Climate tab (from 2026-12-28, static/js/stats_climate.js, /api/stats/climate): what is normal
+        here — one measure by day, hour of the day, month, runway and surface wind ── #}
+  <div class="mcl-wrap" id="mst-climate" style="display:none">
+    <div class="mlm-bar mcl-bar">
+      <span class="gps-summary-label">Measure</span>
+      <span class="gps-zone-btns mcl-measures" id="mcl-measures"></span>
+      <span class="gps-summary-label">Period</span>
+      <span class="gps-zone-btns" id="mcl-period">
+        <button type="button" class="gps-zone-btn" data-days="365" title="The last 365 days">1 year</button><button type="button" class="gps-zone-btn" data-days="730" title="The last two years">2 years</button><button type="button" class="gps-zone-btn" data-days="0" title="Everything stored (the METARs reach back to 2018)">All</button>
+      </span>
+      <span class="gps-summary-label" id="mcl-stat-lbl">Day's value</span>
+      <span class="gps-zone-btns" id="mcl-stat" title="Which value of each day the year view shows">
+        <button type="button" class="gps-zone-btn" data-stat="p50" title="The day's median: the typical value">Typical</button><button type="button" class="gps-zone-btn" data-stat="p90" title="The value 90 % of the day's landings (or reports) stayed below">High</button><button type="button" class="gps-zone-btn" data-stat="max" title="The day's highest single value">Max</button>
+      </span>
+    </div>
+    <div class="mcl-head"><b id="mcl-title"></b><span id="mcl-status">Waiting…</span><span class="mcl-about" id="mcl-about"></span></div>
+    <div class="mcl-grid">
+      <div class="mcl-col">
+        <div class="mst-panel">
+          <div class="gps-panel-hdr"><span class="gps-panel-title">The year at a glance</span><span class="mst-hdr-note" id="mcl-year-note"></span></div>
+          <div class="mcl-cv mcl-scroll"><canvas id="mcl-year"></canvas></div>
+          <div class="mcl-leg" id="mcl-year-leg"></div>
+        </div>
+        <div class="mst-panel" id="mcl-wind-panel">
+          <div class="gps-panel-hdr"><span class="gps-panel-title">By surface wind</span><span class="gps-zone-btns" id="mcl-wind-rwy"></span></div>
+          <div class="mcl-cv mcl-center"><canvas id="mcl-wind"></canvas></div>
+          <div class="mcl-leg" id="mcl-wind-leg"></div>
+          <div class="mst-foot" id="mcl-wind-note"></div>
+        </div>
+      </div>
+      <div class="mcl-col">
+        <div class="mst-panel">
+          <div class="gps-panel-hdr"><span class="gps-panel-title">By hour of the day</span><span class="mst-hdr-note" id="mcl-hod-note"></span></div>
+          <div class="mcl-cv"><canvas id="mcl-hod"></canvas></div>
+          <div class="mcl-leg" id="mcl-hod-leg"></div>
+        </div>
+        <div class="mst-panel">
+          <div class="gps-panel-hdr"><span class="gps-panel-title">By month</span><span class="mst-hdr-note" id="mcl-mon-note"></span></div>
+          <div class="mcl-cv"><canvas id="mcl-mon"></canvas></div>
+          <div class="mcl-leg" id="mcl-mon-leg"></div>
+        </div>
+        <div class="mst-panel" id="mcl-rwy-panel">
+          <div class="gps-panel-hdr"><span class="gps-panel-title">By runway</span><span class="mst-hdr-note" id="mcl-rwy-note"></span></div>
+          <div class="mcl-cv"><canvas id="mcl-rwy"></canvas></div>
+        </div>
+      </div>
+    </div>
+    <div class="mst-foot mcl-foot">Landings only (the departures' records are kept for 90 days). The wind is the airport's METAR at the time of the landing.
+      Turbulence, the conditions index and the windshear reports are research values of this station, not operational data. All times UTC.</div>
+    <div class="mcl-tip" id="mcl-tip"></div>
+  </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 {% if mlat_view %}<script>window.MST_MLAT = true;</script>{% endif %}
+{% if gnss_view %}<script>window.MST_GNSS = true;</script>{% endif %}
 {# the panels can be dragged into another order (from the evening of 2026-11-21) — before stats.js, which attaches it #}
 <script src="{{ url_for('static', filename='js/panel_order.js') }}"></script>
 <script src="{{ url_for('static', filename='js/stats.js') }}"></script>
+<script src="{{ url_for('static', filename='js/stats_climate.js') }}"></script>
 {% if mlat_view %}<script src="{{ url_for('static', filename='js/atc_display.js') }}"></script>
 <script src="{{ url_for('static', filename='js/mlat_map.js') }}"></script>
 <script src="{{ url_for('static', filename='js/mlat_charts.js') }}"></script>{% endif %}

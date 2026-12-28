@@ -4,7 +4,10 @@ Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY) and lists what is **New**, what has **Changed** and what is **Fixed**,
 one line each, as things stand at the end of that day. The technical history is in CHANGELOG.md.
 
-## v.28122026 — One day at half width; a quiet night is no longer a fault; turbulence fix
+## v.28122026 — Climate tab; one day at half width; a quiet night is no longer a fault; turbulence fix
+
+**New**
+- Statistics page: the **Climate** tab — what is normal here. One measure at a time (turbulence, ACI, windshear reports, go-arounds, landings, runway in use, low-level jet, inversion, surface wind, gust) as a year at a glance, by hour of the day, by month, by runway and in a wind diagram (direction × speed, for all landings or one runway).
 
 **Changed**
 - Windshear page: the charts (ACI, WS, EDR, BL, ST) can show **1 d** also at half width (before up to 12 h).
@@ -13,7 +16,7 @@ one line each, as things stand at the end of that day. The technical history is 
 **Fixed**
 - Turbulence (EDR): a single reply with a wrong ground speed could turn a calm landing or departure into *severe* (a landing in fog on 17 Dec showed EDR 1.06). Such a reply is now left out; the five stored flights concerned are computed again at the first start.
 
-**Guides:** Windshear guide 2.61, Statistics guide 1.37, Own multilateration study log 1.14 (the receiver that moved indoors: its clock before and after).
+**Guides:** Windshear guide 2.61, Statistics guide 1.38 (the Climate tab; a quiet sky), Own multilateration study log 1.14 (the receiver that moved indoors: its clock before and after).
 
 ## v.27122026 — Windshear page: more wind heights on the finals; the alert log survives a restart
 

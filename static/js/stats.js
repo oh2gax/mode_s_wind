@@ -445,8 +445,26 @@
   const rawHour = s => s ? `${s.slice(6, 8)}.${s.slice(4, 6)}. ${s.slice(9, 11)} UTC` : '—';
   // the tab's dot: green while the recorder runs, amber when it is off or has an error, grey before the first answer
   const mlatDot = () => !mlatData ? '' : (mlatData.on && !mlatData.err ? 'ok' : 'warn');
+  // The Climate tab (from 2026-12-28, static/js/stats_climate.js): what is normal here.
+  // For every user of the page; not in the phone's embedded Statistics.
+  const CLIM = !EMBED && !!document.getElementById('mst-climate');
+  let climOn = false;
+  function setClimate(on) {
+    if (!CLIM || on === climOn) return;
+    if (on && mlatOn) setMlat(false);
+    climOn = on;
+    const body = document.querySelector('.mst-page > .mst-body:not(#mst-mlat)');
+    if (body) body.style.display = on ? 'none' : '';
+    $('mst-climate').style.display = on ? '' : 'none';
+    if ($('mst-rx')) $('mst-rx').dataset.key = '';
+    if (data) renderRx(data);
+    if (!on && data) { renderRange(data); fitIid(); }
+    document.dispatchEvent(new CustomEvent('mst-climate', { detail: { on } }));
+    if (panelOrder) panelOrder.refresh();
+  }
   function setMlat(on) {
     if (!MLAT || on === mlatOn) return;
+    if (on && climOn) setClimate(false);
     mlatOn = on;
     const body = document.querySelector('.mst-page > .mst-body:not(#mst-mlat)');
     if (body) body.style.display = on ? 'none' : '';
@@ -629,33 +647,41 @@
     // with more receivers on this server the row is shown even with one tab:
     // the users who may not see the receivers one by one (web/rights.py, from
     // 2026-11-02) see All receivers only; "yours" marks the user's own receivers
-    if (Math.max(list.length, d.rx_count || 0) < 2) { el.hidden = true; return; }
+    // (from 2026-12-28 the row is also shown with one receiver, for the Climate tab)
+    const multi = Math.max(list.length, d.rx_count || 0) >= 2;
+    if (!multi && !CLIM && !MLAT) { el.hidden = true; return; }
     const acc = d.access || { level: 'full', own: [] };
     const own = new Set(acc.own || []);
     el.hidden = false;
     const cur = rxSel;
-    const key = list.map(r => r.id + (r.live ? '+' : '-')).join('|') + '#' + cur + '#' + acc.level + (d.rx_live ?? '') + (mlatOn ? '#mlat' : '') + (MLAT ? mlatDot() : '');
+    const key = list.map(r => r.id + (r.live ? '+' : '-')).join('|') + '#' + cur + '#' + acc.level + (d.rx_live ?? '') + (mlatOn ? '#mlat' : '') + (MLAT ? mlatDot() : '') + (climOn ? '#clim' : '') + (multi ? '' : '#one');
     if (el.dataset.key === key) return;
     el.dataset.key = key;
-    el.innerHTML = (EMBED ? '' : '<span class="gps-summary-label mst-rx-lbl">Receiver</span>')
-      + '<span class="mst-rx-btns">' + list.map(r => {
+    el.innerHTML = (EMBED ? '' : `<span class="gps-summary-label mst-rx-lbl">${multi ? 'Receiver' : 'View'}</span>`)
+      + '<span class="mst-rx-btns">' + (multi ? list : [{ one: true }]).map(r => {
+        if (r.one) return `<button type="button" class="mst-rx-btn${!mlatOn && !climOn ? ' active' : ''}" data-rx="${esc(cur)}" title="What the receiver hears: messages, registers, interrogators, the meteo yield and the system's health">`
+          + '<i class="mst-rx-dot ok"></i><b>Statistics</b><small>messages · registers · health</small></button>';
         const sel = r.sel != null ? r.sel : (r.main ? '' : r.id);
         const sub = r.type === 'merged' ? 'merged · each reply once'
           : [RX_TYPE_SHORT[r.type] || r.type, r.clock === 'gps' ? 'GPS time' : 'own clock', r.name].filter(Boolean).join(' · ');
         const tip = r.type === 'merged' ? 'All receivers: the replies of every receiver, a reply heard by more than one counted once — the weather is computed from these'
           : d.merged ? `${r.id}: what this receiver alone hears (its replies also go into the weather)`
           : r.main ? `${r.id}: the weather is computed from this receiver's replies` : `${r.id}: watched — its own statistics, compared with ${list[0].id}`;
-        return `<button type="button" class="mst-rx-btn${sel === cur && !mlatOn ? ' active' : ''}" data-rx="${esc(sel)}" title="${esc(tip)}">`
+        return `<button type="button" class="mst-rx-btn${sel === cur && !mlatOn && !climOn ? ' active' : ''}" data-rx="${esc(sel)}" title="${esc(tip)}">`
           + `<i class="mst-rx-dot ${r.live ? 'ok' : r.off ? '' : 'warn'}"></i><b>${esc(r.type === 'merged' ? 'All receivers' : r.id)}`
           + `${own.has(r.id) ? '<em class="mst-rx-own" title="Your receiver: you see its own statistics">yours</em>' : ''}</b><small>${esc(sub)}</small></button>`;
       }).join('')
       // the MLAT tab: only for a user with the MLAT right (from 2026-11-18)
       + (MLAT ? `<button type="button" class="mst-rx-btn${mlatOn ? ' active' : ''}" data-mlat="1" title="MLAT: the pair recorder and how well the clocks of the GPS-timed receivers agree (shown to users with the MLAT right)"><i class="mst-rx-dot ${mlatDot()}"></i><b>MLAT</b><small>recorder · clock agreement</small></button>` : '')
+      // the Climate tab (from 2026-12-28): for every user of the page
+      + (CLIM ? `<button type="button" class="mst-rx-btn${climOn ? ' active' : ''}" data-climate="1" title="Climate: what is normal here — turbulence, windshear, runway use, low-level jet, inversion and wind by day, hour of the day, month, runway and surface wind"><i class="mst-rx-dot ok"></i><b>Climate</b><small>what is normal here</small></button>` : '')
       + '</span>'
-      + (EMBED ? '' : `<span class="mst-rx-note">${d.merged ? 'The weather is computed from all receivers together'
+      + (EMBED || !multi ? '' : `<span class="mst-rx-note">${d.merged ? 'The weather is computed from all receivers together'
           : `The weather is computed from ${esc(list[0].id)}; the other receivers are watched`}${accNote(d, acc)}</span>`);
     el.querySelectorAll('.mst-rx-btn').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.climate) { setClimate(true); return; }
       if (b.dataset.mlat) { setMlat(true); return; }
+      if (climOn) { const same = b.dataset.rx === rxSel; setClimate(false); if (same) return; }
       if (mlatOn) { const same = b.dataset.rx === rxSel; setMlat(false); if (same) return; }
       if (b.dataset.rx === rxSel) return;
       rxSel = b.dataset.rx;

@@ -727,6 +727,25 @@ def create_app(
         cadence per flight phase, the interrogators (DF11) and the meteo yield."""
         return render_template("stats.html", airport_icao=cfg.AIRPORT_ICAO)
 
+    @app.route("/api/stats/climate")
+    def stats_climate_api():
+        """The Climate tab of the Statistics page (from 2026-12-28, web/api/climate.py):
+        ?m=<measure>&days=<365 | 730 | 0 = everything stored> → the measure per UTC
+        day, by hour of the day, by month, by landing runway and by the surface
+        wind of the METAR.  Measures: edr, aci, ws, ga, land, rwyuse, llj, inv,
+        sfc, gust, and jam (the GNSS-degraded share: Full view only — a plain 404
+        for everyone else)."""
+        from web.api import climate
+        m = request.args.get("m", "edr")
+        if m in climate.GNSS_MEASURES and not _gnss_ok():
+            abort(404)
+        try:
+            return _gzip_json(climate.climate(get_db(), m, request.args.get("days", 365, type=int),
+                                              getattr(cfg, "WINDSHEAR_AIRPORT_ICAO", "EFHK")))
+        except Exception:                              # noqa: BLE001
+            log.exception("climate")
+            return jsonify({"m": m, "n": 0, "day": [], "hod": [], "mon": [], "rwy": None, "wind": None})
+
     @app.route("/api/mlat/state")
     def mlat_state_api():
         """The pair recorder's state and the agreement of the GPS-timed

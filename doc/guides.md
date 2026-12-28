@@ -125,9 +125,9 @@ How MODE-S Wind finds low-level windshear from the aircraft's own Mode S replies
 
 ## Mode S & ADS-B and the Statistics page
 file: Statistics_User_Guide.pdf
-version: 1.37
+version: 1.38
 date: 2026-12-28
-pages: 27
+pages: 30
 open: stats
 
 What the receiver hears from the aircraft, and how to read and use the **Statistics** page.
@@ -138,6 +138,7 @@ What the receiver hears from the aircraft, and how to read and use the **Statist
 - **Aircraft as sensors** (new in 1.16): the aircraft types compared as wind sensors — heading offset, direction-dependent heading error, flight-to-flight spread and wind difference from the others
 - **More receivers** (from 2 Nov 2026): the receiver row — **All receivers** (every receiver's replies, each once: what the weather uses) and each receiver's own tab; how the cloud server merges them (one time scale, each reply once, late and too-late frames); the *Receivers · merged* panel and a receiver's own panel; a feed dot per receiver; and who sees which receiver — everyone *All receivers*, the owners their own (**yours**), Full view every receiver
 - **Radio horizon** (new in 1.18): how far aircraft at lower levels are heard compared with the standard radio horizon, by the hour over 7 days — what ducting is, how the reach is counted, the levels *Normal* / *Extended* / *Ducting*, the marks for surface inversions, and why the reach is far below 1 on an ordinary day
+- **The Climate tab** (new in 1.38): what is normal here — turbulence, the conditions index, windshear reports, go-arounds, landings, runway in use, low-level jet, inversion and surface wind as a year at a glance, by hour of the day, by month, by runway and in a wind diagram; how to read each view
 - **A quiet sky is not a fault** (new in 1.37): the Feed dot stays green when no aircraft is in range — the receiver answers and its own aircraft list is nearly empty — instead of warning after 30 seconds and showing a fault after 10 minutes
 - **The MLAT tab** (for users with the MLAT right; new in 1.35: an aircraft that reports no speed stays unresolved while the arrival times have a second solution, a creeping unresolved track is not drawn (from 1.36 also when it has a second candidate), the error charts leave out aircraft whose position does not fit, and how good the positions of aircraft without a position are; new in 1.33: a figure of the Map view from the live page; new in 1.32: *no position · says so* for aircraft that report it themselves, the band of the GPS-time chart, the Charts figures in the present arrangement; new in 1.31: the table of positions that do not fit for 24 h and 7 d, with the column *Position moved*; new in 1.28: the new panels of the Charts view — the clock through the period, what became of the replies, whether the stated error is right, positions that do not fit the receivers' timing, which receivers hear a reply together, day by day — and the grid's three choices on the map; new in 1.26 and 1.27: the line in the *Position fixes* window that says when no positions can be made and why, and the clock carried over short gaps; new in 1.19 to 1.25: the map's trails up to 24 hours, the accuracy grid's period, its Traffic window, which can stand over the map or beside it, its two lists *Now* and *Flights* and what the columns mean, the replay of the last 24 hours, Solo, Show Sel Alt and the levels on the QNH): how positions come from the receivers' time stamps with two receivers that have GPS time and one that has not, the two possible positions, what two receivers alone can do; the *Recorder*, *Map* and *Charts* views and the new *GPS time of the receivers* panel
 - What you can analyse: the sample rate of the wind data, changes in the ground system, the aircraft fleet, receiver, antenna and data quality, ACAS activity — and the limitations of a passive receiver
