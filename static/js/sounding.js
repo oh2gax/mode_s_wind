@@ -16,6 +16,7 @@ const ANA_NAMES = ['Off', 'Levels', 'Stability', 'Turbulence', 'Advection', 'Ful
 const MODE_NOTES = {
   th:     'Time–height: the hourly area profiles side by side.',
   cal:    'Calendar: one row per day, one column per hour.',
+  clim:   'Climate: what is normal here — one measure by day, hour of the day, month, runway and surface wind.',
   verif:  'Sonde check: the Mode-S area profile compared with the radiosonde — at launch (±1 h) and hour by hour as the sounding ages.',
   mast:   'Mast: the Kivenlahti mast (FMI open data) against the Mode S boundary layer, MEPS and the sounding.',
   meps:   'MEPS check: the Mode-S area profile compared with the MEPS weather model every hour, by pressure level, and the distance effect at the soundings.',
@@ -306,7 +307,7 @@ async function fetchLow(qs) {
 
 // ── Source selection (area now / hourly archive / flight) ─────────────────
 function setMode(mode) {
-  sndMode = ['area', 'hour', 'flight', 'th', 'cal', 'verif', 'meps', 'mast'].includes(mode) ? mode : 'area';
+  sndMode = ['area', 'hour', 'flight', 'th', 'cal', 'clim', 'verif', 'meps', 'mast'].includes(mode) ? mode : 'area';
   _lsSet('ms_snd_mode', sndMode);
   document.querySelectorAll('#snd-mode-btns .snd-mode-btn').forEach(b =>
     b.classList.toggle('active', b.dataset.mode === sndMode));
@@ -319,8 +320,12 @@ function setMode(mode) {
   document.getElementById('snd-th-ctl').style.display     = sndMode === 'th'     ? '' : 'none';
   document.getElementById('snd-cal-ctl').style.display    = sndMode === 'cal'    ? '' : 'none';
   document.getElementById('snd-cal').style.display        = sndMode === 'cal'    ? '' : 'none';
+  // Climate (from 2026-12-28, sndclim.js): the long view — a measure by day, hour, month, runway and surface wind
+  document.getElementById('snd-clim-ctl').style.display   = sndMode === 'clim'   ? '' : 'none';
+  document.getElementById('snd-clim').style.display       = sndMode === 'clim'   ? '' : 'none';
+  SndClim.active(sndMode === 'clim');
   // Sonde check and Time–height replace the diagram and the level table
-  document.querySelector('.sounding-layout').style.display = (sndMode === 'verif' || sndMode === 'th' || sndMode === 'cal' || sndMode === 'meps' || sndMode === 'mast') ? 'none' : '';
+  document.querySelector('.sounding-layout').style.display = (sndMode === 'verif' || sndMode === 'th' || sndMode === 'cal' || sndMode === 'clim' || sndMode === 'meps' || sndMode === 'mast') ? 'none' : '';
   document.getElementById('snd-verif').style.display = sndMode === 'verif' ? '' : 'none';
   document.getElementById('snd-meps').style.display = sndMode === 'meps' ? '' : 'none';
   document.getElementById('snd-mast').style.display = sndMode === 'mast' ? '' : 'none';
@@ -337,6 +342,7 @@ function setMode(mode) {
   document.getElementById('flight-banner').classList.add('hidden');
   if (sndMode === 'th') { TimeHeight.load(); return; }
   if (sndMode === 'cal') { SndCal.load(); return; }
+  if (sndMode === 'clim') { SndClim.load(); return; }
   if (sndMode === 'hour') loadHourList();
   else loadCurrent();
 }
@@ -364,6 +370,7 @@ function loadCurrent() {
   if (sndMode === 'mast')   return MastView.load();
   if (sndMode === 'th')     return TimeHeight.load();
   if (sndMode === 'cal')    return SndCal.load();
+  if (sndMode === 'clim')   return SndClim.load(true);
   if (sndMode === 'area')   return loadAreaSounding();
   if (sndMode === 'hour')   return loadHourSounding();
   return loadFlightSounding();
@@ -793,6 +800,7 @@ window.onThemeChange = () => {
   if (sndMode === 'mast') MastView.render();
   if (sndMode === 'th') TimeHeight.render();
   if (sndMode === 'cal') SndCal.render();
+  if (sndMode === 'clim') SndClim.render();
 };
 
 // ── Time–height section (timeheight.js); a click on a column opens that hour

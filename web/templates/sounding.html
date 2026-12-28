@@ -14,10 +14,11 @@
         <button class="snd-mode-btn" data-mode="hour" title="Hourly profile archive (all aircraft within {{ sounding_radius|int }} km, one completed UTC hour) — kept after the observations are purged">Area · hour</button>
         <button class="snd-mode-btn" data-mode="flight" title="Profile from a single climbing or descending flight">Flight</button>
         <button class="snd-mode-btn" data-mode="th" title="Time–height cross-section: the hourly area profiles side by side (time across, height up) — fronts, inversions, jets and the daily cycle at a glance">Time–height</button>
-        <button class="snd-mode-btn" data-mode="cal" title="Calendar: one row per day, one column per UTC hour, coloured by one quantity — surface inversion, low-level jet, wind at 2 000 ft, windshear reports, turbulence, GNSS interference or the number of aircraft. Weeks at a glance; click an hour to open that day in the Time–height section">Calendar</button>
         <button class="snd-mode-btn" data-mode="verif" title="Automatic verification: the Mode S area profile compared with every stored Jokioinen radiosonde, and how the difference grows as a sounding ages">Sonde check</button>
         <button class="snd-mode-btn" data-mode="meps" title="The Mode S area profile compared every hour with the MEPS weather model (MET Norway open data) over the same area: temperature, wind and heights of the pressure surfaces by level — also at night and between the soundings — and, at each sounding, how much of the difference to the radiosonde is the distance to Jokioinen">MEPS check</button>
         <button class="snd-mode-btn" data-mode="mast" title="The Kivenlahti mast (FMI open data, every 10 minutes): wind at 26, 92, 217 and 327 m and temperature at 2–297 m above the ground, 24 km south-west of the airport — its profile with the Mode S boundary layer at the airport, the MEPS model and the sounding, the time series, and how the three compare with it">Mast</button>
+        <button class="snd-mode-btn" data-mode="cal" title="Calendar: one row per day, one column per UTC hour, coloured by one quantity — surface inversion, low-level jet, wind at 2 000 ft, windshear reports, turbulence, GNSS interference or the number of aircraft. Weeks at a glance; click an hour to open that day in the Time–height section">Calendar</button>
+        <button class="snd-mode-btn" data-mode="clim" title="Climate: what is normal here — one measure (turbulence, approach conditions, windshear reports, go-arounds, landings, runway in use, low-level jet, inversion, surface wind) as a year at a glance, by hour of the day, by month, by runway and in a wind diagram. The long view of the station; the Calendar shows single hours of the last weeks">Climate</button>
       </span>
 
       <span class="snd-ctl" id="snd-verif-ctl">
@@ -72,6 +73,32 @@
           <button class="snd-mode-btn" data-days="28">4 weeks</button>
           <button class="snd-mode-btn" data-days="56">8 weeks</button>
           <button class="snd-mode-btn" data-days="120">120 d</button>
+        </span>
+      </span>
+      <span class="snd-ctl" id="snd-clim-ctl" style="display:none">
+        <select id="clim-m" class="filter-input" title="Measure shown">
+          <option value="edr">Turbulence (EDR)</option>
+          <option value="aci">Approach conditions (ACI)</option>
+          <option value="ws">Windshear reports</option>
+          <option value="ga">Go-arounds</option>
+          <option value="land">Landings</option>
+          <option value="rwyuse">Runway in use</option>
+          <option value="llj">Low-level jet</option>
+          <option value="inv">Surface inversion</option>
+          <option value="sfc">Surface wind</option>
+          <option value="gust">Strongest wind (gust)</option>
+          {% if gnss_view %}<option value="jam">GNSS-degraded aircraft</option>{% endif %}
+        </select>
+        <span class="snd-mode-btns" id="clim-period">
+          <button class="snd-mode-btn" data-days="365" title="The last 365 days">1 year</button>
+          <button class="snd-mode-btn" data-days="730" title="The last two years">2 years</button>
+          <button class="snd-mode-btn" data-days="0" title="Everything stored (the METARs reach back to 2018)">All</button>
+        </span>
+        <span class="th-ctl-lbl" id="clim-stat-lbl" title="Which value of each day the year view shows">Day's value</span>
+        <span class="snd-mode-btns" id="clim-stat">
+          <button class="snd-mode-btn" data-stat="p50" title="The day's median: the typical value">Typical</button>
+          <button class="snd-mode-btn" data-stat="p90" title="The value 90 % of the day's landings (or reports) stayed below">High</button>
+          <button class="snd-mode-btn" data-stat="max" title="The day's highest single value">Max</button>
         </span>
       </span>
       <span class="snd-ctl" id="snd-th-ctl">
@@ -225,6 +252,47 @@
   </div>
 
   <!-- Sonde check: automatic verification against the radiosonde (sonde_verification) -->
+  <!-- Climate (from 2026-12-28, sndclim.js, /api/sounding/climate): what is normal here — one measure by
+       day, hour of the day, month, runway and surface wind -->
+  <div id="snd-clim" class="snd-verif" style="display:none">
+    <div class="clim-head"><b id="clim-title"></b><span id="clim-status">Waiting…</span><span class="clim-about" id="clim-about"></span></div>
+    <div class="clim-grid">
+      <div class="clim-col">
+        <div class="th-panel">
+          <div class="panel-header panel-header-row"><div>The year at a glance</div><div class="clim-note" id="clim-year-note"></div></div>
+          <div class="clim-cv clim-scroll"><canvas id="clim-year"></canvas></div>
+          <div class="clim-leg" id="clim-year-leg"></div>
+        </div>
+        <div class="th-panel" id="clim-wind-panel">
+          <div class="panel-header panel-header-row"><div>By surface wind</div><span class="snd-mode-btns" id="clim-wind-rwy"></span></div>
+          <div class="clim-cv clim-center"><canvas id="clim-wind"></canvas></div>
+          <div class="clim-leg" id="clim-wind-leg"></div>
+          <div class="clim-foot" id="clim-wind-note"></div>
+        </div>
+      </div>
+      <div class="clim-col">
+        <div class="th-panel">
+          <div class="panel-header panel-header-row"><div>By hour of the day</div><div class="clim-note" id="clim-hod-note"></div></div>
+          <div class="clim-cv"><canvas id="clim-hod"></canvas></div>
+          <div class="clim-leg" id="clim-hod-leg"></div>
+        </div>
+        <div class="th-panel">
+          <div class="panel-header panel-header-row"><div>By month</div><div class="clim-note" id="clim-mon-note"></div></div>
+          <div class="clim-cv"><canvas id="clim-mon"></canvas></div>
+          <div class="clim-leg" id="clim-mon-leg"></div>
+        </div>
+        <div class="th-panel" id="clim-rwy-panel">
+          <div class="panel-header panel-header-row"><div>By runway</div><div class="clim-note" id="clim-rwy-note"></div></div>
+          <div class="clim-cv"><canvas id="clim-rwy"></canvas></div>
+        </div>
+      </div>
+    </div>
+    <div class="sounding-note">Landings only (the departures' records are kept for 90 days). The wind is the airport's METAR at the time of the landing.
+      Turbulence, the conditions index and the windshear reports are research values of this station, not operational data. All times UTC.
+      The Calendar shows the single hours of the last weeks.</div>
+    <div class="clim-tip" id="clim-tip"></div>
+  </div>
+
   <div id="snd-verif" class="snd-verif" style="display:none">
     <div class="sv-tiles" id="sv-tiles"></div>
     <div class="sv-row">
@@ -483,6 +551,7 @@
 <script src="{{ url_for('static', filename='js/skewt_chart.js') }}"></script>
 <script src="{{ url_for('static', filename='js/timeheight.js') }}"></script>
 <script src="{{ url_for('static', filename='js/sndcal.js') }}"></script>
+<script src="{{ url_for('static', filename='js/sndclim.js') }}"></script>
 <script src="{{ url_for('static', filename='js/hodograph.js') }}"></script>
 <script src="{{ url_for('static', filename='js/mast.js') }}"></script>
 <script src="{{ url_for('static', filename='js/sounding.js') }}"></script>
@@ -541,6 +610,28 @@ table.with-sonde .snd-sonde-col { display:table-cell; }
 .th-bar-dv { background:linear-gradient(90deg, rgba(37,99,235,.9), rgba(37,99,235,.08) 50%, rgba(220,38,38,.08) 50%, rgba(220,38,38,.9)); }
 .th-bar-vv { background:linear-gradient(90deg, rgba(234,88,12,.9), rgba(234,88,12,.08) 50%, rgba(16,160,110,.08) 50%, rgba(16,160,110,.9)); }
 .th-ctl-lbl { font-size:12px; color:var(--text-2); display:flex; align-items:center; gap:5px; }
+/* Climate view (from 2026-12-28, sndclim.js) */
+.clim-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 12px; font-size:12.5px; color:var(--text-2); }
+.clim-head b { font-size:15px; color:var(--text-1); }
+.clim-about { flex-basis:100%; font-size:11.5px; color:var(--text-3); }
+.clim-grid { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:10px; align-items:start; }
+.clim-col { display:flex; flex-direction:column; gap:10px; min-width:0; }
+.clim-note { font-size:11px; color:var(--text-3); text-align:right; }
+.clim-cv { padding:6px 8px 2px; overflow:hidden; }
+.clim-cv canvas { display:block; }
+.clim-scroll { max-height:520px; overflow-y:auto; }
+.clim-center canvas { margin:0 auto; }
+.clim-leg { padding:2px 10px 8px; font-size:11px; color:var(--text-2); line-height:1.7; }
+.clim-leg:empty { display:none; }
+.clim-lg { display:inline-flex; align-items:center; gap:4px; margin-right:10px; white-space:nowrap; }
+.clim-lg i { display:inline-block; width:10px; height:10px; border-radius:2px; }
+.clim-faint { color:var(--text-3); }
+.clim-foot { padding:6px 10px 8px; font-size:11px; line-height:1.45; color:var(--text-2); border-top:1px solid var(--border); }
+#clim-wind-rwy { flex-wrap:wrap; justify-content:flex-end; }
+#clim-wind-rwy .snd-mode-btn { padding:2px 8px; font-size:11.5px; }
+.clim-tip { position:fixed; z-index:3000; display:none; max-width:360px; padding:6px 9px; border-radius:5px; font-size:11.5px; line-height:1.45;
+  background:var(--bg-2); color:var(--text-1); border:1px solid var(--border); box-shadow:0 4px 14px rgba(0,0,0,.35); pointer-events:none; }
+@media (max-width: 1100px) { .clim-grid { grid-template-columns:minmax(0,1fr); } }
 /* Calendar view and hodograph (from 2026-11-10) */
 .cal-box { position:relative; height:calc(100vh - var(--navbar-h) - 250px); min-height:380px; margin:4px; overflow-y:auto; }
 .cal-box canvas { display:block; border-radius:4px; cursor:pointer; }

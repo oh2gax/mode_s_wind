@@ -1,5 +1,5 @@
 """
-web/api/climate.py — the Climate tab of the Statistics page (from 2026-12-28).
+web/api/climate.py — the Climate view of the Sounding page (from 2026-12-28).
 
 "What is normal here": one measure at a time, shown four ways —
   day   one value per UTC day (the year at a glance)

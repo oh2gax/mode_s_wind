@@ -1,7 +1,7 @@
 /**
- * stats_climate.js — the Climate tab of the Statistics page (from 2026-12-28).
+ * sndclim.js — the Climate view of the Sounding page (from 2026-12-28).
  *
- * "What is normal here": one measure at a time (/api/stats/climate →
+ * "What is normal here": one measure at a time (/api/sounding/climate →
  * web/api/climate.py), shown as
  *   the year at a glance   one cell per UTC day (months down, days across)
  *   by hour of the day     UTC
@@ -9,25 +9,26 @@
  *   by runway              the landing runway
  *   by the surface wind    direction × speed of the airport's METAR, for all
  *                          landings or one runway
- * The Sounding page's Calendar shows single hours of the last weeks; this is
- * the long view, from the landings (kept without limit), the METARs and the
- * hourly boundary layer.  Landings only.
+ * The Calendar view shows single hours of the last weeks; this is the long
+ * view, from the landings (kept without limit), the METARs and the hourly
+ * boundary layer.  Landings only.
  *
- * The tab is switched by stats.js (document event "mst-climate", detail.on).
+ * sounding.js switches the view (setMode 'clim'): SndClim.active(on),
+ * SndClim.load(force), SndClim.render().  The measure is a selector in the
+ * page's control bar; its GNSS option is there for Full view only.
  * Kinds of measure (the server's): q a quantity per landing / report, e the
  * share of landings with an event, c a count, cat the runway in use, h an
  * hourly feature (share of the hours and its strength), s a share from counts.
  */
 (function () {
   const $ = id => document.getElementById(id);
-  if (!$('mst-climate')) return;
+  if (!$('snd-clim')) return;
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (_) { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* private mode */ } };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const light = () => document.documentElement.dataset.theme === 'light';
   const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const GNSS = !!window.MST_GNSS;
 
   // the runways' colours as on the Sounding page's strips (timeheight.js)
   const RWY_C = { '04L': '#2a78d6', '04R': '#7cb4f0', '15': '#eb6834', '33': '#e87ba4', '22L': '#1baf7a', '22R': '#8fd9b6' };
@@ -65,9 +66,7 @@
     jam: { cls: () => [[0, seq('#334155', '#cbd5e1'), '< 5'], [5, '#a16207', '5–20'], [20, '#f59e0b', '20–50'], [50, '#f97316', '50–80'], [80, '#ef4444', '≥ 80 %']],
            about: 'Share of the hour\'s aircraft that reported a degraded GNSS position (Full view only).' },
   };
-  const ORDER = ['edr', 'aci', 'ws', 'ga', 'land', 'rwyuse', 'llj', 'inv', 'sfc', 'gust'].concat(GNSS ? ['jam'] : []);
-  const LABEL = { edr: 'Turbulence', aci: 'ACI', ws: 'Windshear', ga: 'Go-arounds', land: 'Landings', rwyuse: 'Runway in use', llj: 'Low-level jet',
-                  inv: 'Inversion', sfc: 'Surface wind', gust: 'Gust', jam: 'GNSS' };
+  const ORDER = [...$('clim-m').options].map(o => o.value);      // the GNSS option is in the page for Full view only
   const ZERO = () => (light() ? '#dbe3ec' : '#1f2c3b');
   const fillOf = (cls, v) => { if (v == null) return null; if (v < cls[0][0]) return ZERO(); let c = cls[0][1]; for (const k of cls) if (v >= k[0]) c = k[1]; return c; };
 
@@ -82,17 +81,15 @@
 
   // ── controls ────────────────────────────────────────────────────────────────
   function controls() {
-    $('mcl-measures').innerHTML = ORDER.map(k => `<button type="button" class="gps-zone-btn${k === st.m ? ' active' : ''}" data-m="${k}">${LABEL[k]}</button>`).join('');
-    $('mcl-measures').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-      if (b.dataset.m === st.m) return;
-      st.m = b.dataset.m; lsSet('ms_clim_m', st.m); controls(); load();
-    }));
-    $('mcl-period').querySelectorAll('button').forEach(b => {
+    const sel = $('clim-m');
+    sel.value = st.m;
+    sel.onchange = () => { st.m = sel.value; lsSet('ms_clim_m', st.m); controls(); load(); };
+    $('clim-period').querySelectorAll('button').forEach(b => {
       b.classList.toggle('active', parseInt(b.dataset.days, 10) === st.days);
       b.onclick = () => { st.days = parseInt(b.dataset.days, 10); lsSet('ms_clim_days', String(st.days)); controls(); load(); };
     });
-    $('mcl-stat').style.display = $('mcl-stat-lbl').style.display = M[st.m].stat ? '' : 'none';
-    $('mcl-stat').querySelectorAll('button').forEach(b => {
+    $('clim-stat').style.display = $('clim-stat-lbl').style.display = M[st.m].stat ? '' : 'none';
+    $('clim-stat').querySelectorAll('button').forEach(b => {
       b.classList.toggle('active', b.dataset.stat === st.stat);
       b.onclick = () => { st.stat = b.dataset.stat; lsSet('ms_clim_stat', st.stat); controls(); render(); };
     });
@@ -100,15 +97,15 @@
 
   async function load() {
     const my = ++seqNo;
-    $('mcl-status').textContent = 'Loading…';
+    $('clim-status').textContent = 'Loading…';
     try {
-      const r = await fetch(`/api/stats/climate?m=${encodeURIComponent(st.m)}&days=${st.days}`);
+      const r = await fetch(`/api/sounding/climate?m=${encodeURIComponent(st.m)}&days=${st.days}`);
       if (!r.ok) throw new Error(r.status);
       const d = await r.json();
       if (my !== seqNo) return;
       data = d; render();
     } catch (e) {
-      if (my === seqNo) $('mcl-status').textContent = 'Could not load the data — try again';
+      if (my === seqNo) $('clim-status').textContent = 'Could not load the data — try again';
     }
   }
 
@@ -126,10 +123,10 @@
   function niceMax(v) { if (!(v > 0)) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 4 ? 4 : f <= 6 ? 6 : f <= 8 ? 8 : 10) * p; }
   const tick = (v, top) => (top >= 40 ? String(Math.round(v)) : String(Number(v.toFixed(top >= 4 ? 1 : top >= 0.4 ? 2 : 3))));
   function legend(elId, cls, zero, extra) {
-    $(elId).innerHTML = (zero ? `<span class="mst-legend"><i style="background:${ZERO()}"></i>${esc(zero)}</span>` : '')
-      + cls.map(k => `<span class="mst-legend"><i style="background:${k[1]}"></i>${esc(k[2])}</span>`).join('') + (extra || '');
+    $(elId).innerHTML = (zero ? `<span class="clim-lg"><i style="background:${ZERO()}"></i>${esc(zero)}</span>` : '')
+      + cls.map(k => `<span class="clim-lg"><i style="background:${k[1]}"></i>${esc(k[2])}</span>`).join('') + (extra || '');
   }
-  const catLegend = () => (data.cats || []).map((r, i) => `<span class="mst-legend"><i style="background:${rwyCol(r, i)}"></i>${esc(r)}</span>`).join('');
+  const catLegend = () => (data.cats || []).map((r, i) => `<span class="clim-lg"><i style="background:${rwyCol(r, i)}"></i>${esc(r)}</span>`).join('');
 
   // what a group's numbers mean, by kind (the server's agg): the value drawn and the tooltip
   function primary(a, where) {              // a = the numbers after the key
@@ -173,11 +170,11 @@
       if (k === 's') return a[0];
       return null;
     };
-    const L = 70, Tp = 18, ch = 17, { g, w } = canvas('mcl-year', Tp + rows.length * ch + 6);
+    const L = 70, Tp = 18, ch = 17, { g, w } = canvas('clim-year', Tp + rows.length * ch + 6);
     const cw = Math.max(10, Math.min(26, Math.floor((w - L - 6) / 31)));
     g.fillStyle = T3(); g.textAlign = 'center';
     for (let d = 1; d <= 31; d++) if (d === 1 || d % 5 === 0) g.fillText(String(d), L + (d - 0.5) * cw, 8);
-    hit = hit.filter(hh => hh.el !== 'mcl-year');
+    hit = hit.filter(hh => hh.el !== 'clim-year');
     rows.forEach((q, i) => {
       const y = Tp + i * ch, yr = Math.floor(q / 12), mo = q % 12, nd = new Date(Date.UTC(yr, mo + 1, 0)).getUTCDate();
       g.fillStyle = T3(); g.textAlign = 'right';
@@ -196,15 +193,15 @@
         else if (k === 'h') tip += a[1] ? `strongest <b>${fmt(a[4])} ${data.unit}</b> · in ${a[1]} of ${a[2]} hours` : `none in ${a[2]} hours with data`;
         else if (k === 's') tip += `<b>${fmt(a[0], 0)} %</b> of the aircraft · ${a[1]} hours`;
         else tip += describe(a);
-        hit.push({ el: 'mcl-year', x, y, w: cw - 1, h: ch - 1, tip });
+        hit.push({ el: 'clim-year', x, y, w: cw - 1, h: ch - 1, tip });
       }
     });
     const what = k === 'q' ? ({ p50: 'the day\'s median', p90: 'the day\'s 90 % value', max: 'the day\'s highest' })[st.stat]
       : k === 'e' ? (st.m === 'ga' ? 'go-arounds of the day' : 'share of the day\'s landings') : k === 'c' ? 'landings of the day'
       : k === 'h' ? 'the day\'s strongest' : k === 's' ? 'share of the day\'s aircraft' : 'the day\'s most used runway';
-    $('mcl-year-note').textContent = what + ' · UTC days';
-    if (k === 'cat') $('mcl-year-leg').innerHTML = catLegend();
-    else legend('mcl-year-leg', cls, mm.zero);
+    $('clim-year-note').textContent = what + ' · UTC days';
+    if (k === 'cat') $('clim-year-leg').innerHTML = catLegend();
+    else legend('clim-year-leg', cls, mm.zero);
   }
 
   // ── 2 and 3. by hour of the day, by month ───────────────────────────────────
@@ -254,10 +251,10 @@
   // ── 4. by runway ────────────────────────────────────────────────────────────
   function drawRwy() {
     const k = data.kind, rows = data.rwy || [];
-    $('mcl-rwy-panel').style.display = data.rwy ? '' : 'none';
+    $('clim-rwy-panel').style.display = data.rwy ? '' : 'none';
     if (!data.rwy) return;
-    const rh = 26, { g, w } = canvas('mcl-rwy', Math.max(60, rows.length * rh + 26)), L = 46, R = 112, pw = w - L - R;
-    hit = hit.filter(hh => hh.el !== 'mcl-rwy');
+    const rh = 26, { g, w } = canvas('clim-rwy', Math.max(60, rows.length * rh + 26)), L = 46, R = 112, pw = w - L - R;
+    hit = hit.filter(hh => hh.el !== 'clim-rwy');
     let xmax;
     if (k === 'q') xmax = niceMax(Math.max(...rows.map(r => r[5])) * 1.05);
     else if (k === 'e') xmax = niceMax(Math.max(...rows.map(r => r[1])) * 1.1);
@@ -285,25 +282,25 @@
         txt = fmt(sh, 1) + ' % · ' + nfmt(k === 'c' ? a[0] : a[2]);
       }
       g.fillStyle = T3(); g.textAlign = 'left'; g.fillText(txt, L + pw + 6, y + rh / 2);
-      hit.push({ el: 'mcl-rwy', x: 0, y, w, h: rh, tip: `<b>Runway ${esc(r[0])}</b> · ${fmt(a[a.length - 1], 1)} % of the landings<br>` + (k === 'cat' ? `${nfmt(a[2])} landings` : describe(a)) });
+      hit.push({ el: 'clim-rwy', x: 0, y, w, h: rh, tip: `<b>Runway ${esc(r[0])}</b> · ${fmt(a[a.length - 1], 1)} % of the landings<br>` + (k === 'cat' ? `${nfmt(a[2])} landings` : describe(a)) });
     });
-    $('mcl-rwy-note').textContent = k === 'q' ? 'box: the middle half · line: 10–90 % · mark: median · right: median and landings'
+    $('clim-rwy-note').textContent = k === 'q' ? 'box: the middle half · line: 10–90 % · mark: median · right: median and landings'
       : k === 'e' ? 'share of the runway\'s landings · right: share and landings' : 'share of all landings · right: share and landings';
   }
 
   // ── 5. by the surface wind ──────────────────────────────────────────────────
   function drawWind() {
     const wd = data.wind;
-    $('mcl-wind-panel').style.display = wd ? '' : 'none';
+    $('clim-wind-panel').style.display = wd ? '' : 'none';
     if (!wd) return;
     const k = data.kind, mm = M[st.m], whos = ['ALL'].concat((data.rwy || []).map(r => r[0]).filter(r => wd.by[r]));
     const sel = whos.includes(st.rwy) ? st.rwy : 'ALL';      // the saved choice is kept for the measures that have it
-    $('mcl-wind-rwy').style.display = whos.length > 1 ? '' : 'none';
-    $('mcl-wind-rwy').innerHTML = whos.map(r => `<button type="button" class="gps-zone-btn${r === sel ? ' active' : ''}" data-r="${esc(r)}">${r === 'ALL' ? 'All runways' : esc(r)}</button>`).join('');
-    $('mcl-wind-rwy').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { st.rwy = b.dataset.r; lsSet('ms_clim_rwy', st.rwy); drawWind(); }));
+    $('clim-wind-rwy').style.display = whos.length > 1 ? '' : 'none';
+    $('clim-wind-rwy').innerHTML = whos.map(r => `<button type="button" class="snd-mode-btn${r === sel ? ' active' : ''}" data-r="${esc(r)}">${r === 'ALL' ? 'All runways' : esc(r)}</button>`).join('');
+    $('clim-wind-rwy').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { st.rwy = b.dataset.r; lsSet('ms_clim_rwy', st.rwy); drawWind(); }));
     const cells = wd.by[sel] || [], tot = (wd.n || {})[sel] || 0;
-    const S = Math.min(360, Math.max(240, $('mcl-wind').parentElement.clientWidth - 20)), { g, w, h } = canvas('mcl-wind', S);
-    hit = hit.filter(hh => hh.el !== 'mcl-wind');
+    const S = Math.min(360, Math.max(240, $('clim-wind').parentElement.clientWidth - 20)), { g, w, h } = canvas('clim-wind', S);
+    hit = hit.filter(hh => hh.el !== 'clim-wind');
     const cx = w / 2, cy = h / 2, R0 = S * 0.07, RR = S / 2 - 22, rings = data.wind_edges.length, dr = (RR - R0) / rings, sec = data.wind_sectors, da = 2 * Math.PI / sec;
     const asShare = k === 'c';                       // a count is shown as its share of the runway's landings
     const cls = k === 'cat' ? null : (wd.freq ? mm.freq : mm.cls)();
@@ -322,12 +319,12 @@
       if (di < 0) {
         g.arc(cx, cy, R0 - 1, 0, 6.3); g.fill();
         tip = `<b>Calm or variable</b> (below ${data.wind_edges[0]} kt)<br>` + desc;
-        hit.push({ el: 'mcl-wind', cx, cy, r0: 0, r1: R0, a0: 0, a1: 7, tip });
+        hit.push({ el: 'clim-wind', cx, cy, r0: 0, r1: R0, a0: 0, a1: 7, tip });
       } else {
         const a0 = -Math.PI / 2 + (di - 0.5) * da, a1 = a0 + da, r0 = R0 + si * dr, r1 = r0 + dr;
         g.arc(cx, cy, r1 - 0.5, a0 + 0.012, a1 - 0.012); g.arc(cx, cy, r0 + 0.5, a1 - 0.012, a0 + 0.012, true); g.closePath(); g.fill();
         tip = `<b>Wind from ${DIR(di)} (${String((di * 30 + 345) % 360 + 1).padStart(3, '0')}–${String(di * 30 + 15).padStart(3, '0')}°), ${ringLbl(si)}</b><br>` + desc;
-        hit.push({ el: 'mcl-wind', cx, cy, r0, r1, a0, a1, tip });
+        hit.push({ el: 'clim-wind', cx, cy, r0, r1, a0, a1, tip });
       }
       g.globalAlpha = 1;
     }
@@ -345,44 +342,44 @@
       g.strokeStyle = T3(); g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(cx + Math.cos(a) * (RR + 2), cy + Math.sin(a) * (RR + 2));
       g.lineTo(cx - Math.cos(a) * (RR + 2), cy - Math.sin(a) * (RR + 2)); g.stroke(); g.setLineDash([]);
     }
-    $('mcl-wind-note').textContent = (wd.freq ? 'how often the wind blows from each direction and speed'
+    $('clim-wind-note').textContent = (wd.freq ? 'how often the wind blows from each direction and speed'
       : k === 'cat' ? 'the most used runway in each wind' : asShare ? 'where the landings' + (sel === 'ALL' ? '' : ' on ' + sel) + ' fall by wind'
       : (data.label + ' by the wind of the METAR')) + (hd != null ? ' · dashed: the runway, mark: its headwind side' : '') + ' · rings in kt, the wind blows from the edge';
-    if (k === 'cat') $('mcl-wind-leg').innerHTML = catLegend();
-    else legend('mcl-wind-leg', cls, (!wd.freq && !asShare) ? mm.zero : null, (!wd.freq && !asShare && data.min_n > 1) ? `<span class="mst-legend mcl-faint">faint: fewer than ${data.min_n} ${k === 'h' ? 'hours' : 'landings'}</span>` : '');
+    if (k === 'cat') $('clim-wind-leg').innerHTML = catLegend();
+    else legend('clim-wind-leg', cls, (!wd.freq && !asShare) ? mm.zero : null, (!wd.freq && !asShare && data.min_n > 1) ? `<span class="clim-lg clim-faint">faint: fewer than ${data.min_n} ${k === 'h' ? 'hours' : 'landings'}</span>` : '');
   }
 
   // ── all together ────────────────────────────────────────────────────────────
   function render() {
     if (!data || !on) return;
     const k = data.kind, a = data.all || [], u = data.unit ? ' ' + data.unit : '';
-    $('mcl-title').textContent = data.label || '';
-    $('mcl-about').textContent = M[st.m].about;
+    $('clim-title').textContent = data.label || '';
+    $('clim-about').textContent = M[st.m].about;
     if (!data.n) {
-      $('mcl-status').textContent = 'No data for this measure in the period';
-      ['mcl-year', 'mcl-hod', 'mcl-mon'].forEach(id => canvas(id, 60));
-      $('mcl-rwy-panel').style.display = 'none'; $('mcl-wind-panel').style.display = 'none'; $('mcl-year-leg').innerHTML = ''; hit = []; return;
+      $('clim-status').textContent = 'No data for this measure in the period';
+      ['clim-year', 'clim-hod', 'clim-mon'].forEach(id => canvas(id, 60));
+      $('clim-rwy-panel').style.display = 'none'; $('clim-wind-panel').style.display = 'none'; $('clim-year-leg').innerHTML = ''; hit = []; return;
     }
     const what = data.m === 'sfc' || data.m === 'gust' ? 'reports' : (k === 'h' || k === 's') ? 'hours' : 'landings';
-    $('mcl-status').innerHTML = `${nfmt(data.n)} ${what} · ${dmy(data.from)} – ${dmy(data.to)} · ` + (
+    $('clim-status').innerHTML = `${nfmt(data.n)} ${what} · ${dmy(data.from)} – ${dmy(data.to)} · ` + (
       k === 'q' ? `median ${fmt(a[2])}${u}, 90 % below ${fmt(a[4])}${u}` : k === 'e' ? `${fmt(a[0], 2)} % (${nfmt(a[1])})` : k === 'c' ? `${fmt(a[0] / Math.max(1, data.ndays), 0)} a day`
       : k === 'h' ? `in ${fmt(a[0], 1)} % of the hours` : k === 's' ? `${fmt(a[0], 0)} %` : (data.cats || []).slice(0, 3).map((r, i) => `${r} ${fmt(a[1][i], 0)} %`).join(', '));
     drawYear();
     const hl = data.hod.map(r => String(r[0]).padStart(2, '0')); hl.full = data.hod.map(r => String(r[0]).padStart(2, '0') + '–' + String((r[0] + 1) % 24).padStart(2, '0') + ' UTC');
-    drawSeries('mcl-hod', data.hod, hl, 'hod');
+    drawSeries('clim-hod', data.hod, hl, 'hod');
     const ml = data.mon.map((r, i) => { const [y, m] = r[0].split('-').map(Number); return MON[m - 1] + (m === 1 || i === 0 ? ' ' + String(y).slice(2) : ''); });
     ml.full = data.mon.map(r => { const [y, m] = r[0].split('-').map(Number); return MON[m - 1] + ' ' + y; });
-    drawSeries('mcl-mon', data.mon, ml, 'mon');
-    $('mcl-hod-note').textContent = k === 'q' ? 'line: median · bands: the middle half and 10–90 % · UTC' : k === 'c' ? 'landings in the hour on an average day · UTC'
+    drawSeries('clim-mon', data.mon, ml, 'mon');
+    $('clim-hod-note').textContent = k === 'q' ? 'line: median · bands: the middle half and 10–90 % · UTC' : k === 'c' ? 'landings in the hour on an average day · UTC'
       : k === 'cat' ? 'share of the hour\'s landings by runway · UTC' : k === 'h' ? 'share of the hours with it · UTC' : k === 's' ? 'share of the aircraft · UTC' : 'share of the hour\'s landings · UTC';
-    $('mcl-mon-note').textContent = k === 'q' ? 'line: median · bands: the middle half and 10–90 %' : k === 'c' ? 'landings in the month'
+    $('clim-mon-note').textContent = k === 'q' ? 'line: median · bands: the middle half and 10–90 %' : k === 'c' ? 'landings in the month'
       : k === 'cat' ? 'share of the month\'s landings by runway' : k === 'h' ? 'share of the month\'s hours with it' : k === 's' ? 'share of the aircraft' : 'share of the month\'s landings';
-    $('mcl-hod-leg').innerHTML = k === 'cat' ? catLegend() : ''; $('mcl-mon-leg').innerHTML = k === 'cat' ? catLegend() : '';
+    $('clim-hod-leg').innerHTML = k === 'cat' ? catLegend() : ''; $('clim-mon-leg').innerHTML = k === 'cat' ? catLegend() : '';
     drawRwy(); drawWind();
   }
 
   // ── tooltip ─────────────────────────────────────────────────────────────────
-  const tipEl = $('mcl-tip');
+  const tipEl = $('clim-tip');
   function onMove(e) {
     const c = e.currentTarget, b = c.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
     let f = null;
@@ -401,15 +398,17 @@
     tipEl.style.left = Math.max(4, Math.min(window.innerWidth - tw - 6, e.clientX + 14)) + 'px';
     tipEl.style.top = Math.max(4, e.clientY + 16 + th > window.innerHeight ? e.clientY - th - 10 : e.clientY + 16) + 'px';
   }
-  ['mcl-year', 'mcl-hod', 'mcl-mon', 'mcl-rwy', 'mcl-wind'].forEach(id => { $(id).addEventListener('mousemove', onMove); $(id).addEventListener('mouseleave', () => { tipEl.style.display = 'none'; }); });
+  ['clim-year', 'clim-hod', 'clim-mon', 'clim-rwy', 'clim-wind'].forEach(id => { $(id).addEventListener('mousemove', onMove); $(id).addEventListener('mouseleave', () => { tipEl.style.display = 'none'; }); });
 
-  document.addEventListener('mst-climate', e => {
-    on = !!(e.detail && e.detail.on);
-    tipEl.style.display = 'none';
-    if (on) { controls(); if (data && data.m === st.m && data.days_asked === st.days && Date.now() / 1000 - data.generated < 600) render(); else load(); }
-  });
+  // sounding.js: the view is shown / left; load (force: the Refresh button — otherwise an answer of the
+  // last 10 minutes is drawn again without asking the server)
+  function active(v) { on = !!v; tipEl.style.display = 'none'; }
+  function start(force) {
+    on = true; controls();
+    if (!force && data && data.m === st.m && data.days_asked === st.days && Date.now() / 1000 - data.generated < 600) render(); else load();
+  }
   let rz = null;
   window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 120); });
   new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  window.MstClimate = { state: st, get data() { return data; }, get hits() { return hit; }, render, load };
+  window.SndClim = { load: start, render, active, state: st, get data() { return data; }, get hits() { return hit; } };
 })();

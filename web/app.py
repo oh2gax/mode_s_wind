@@ -727,9 +727,9 @@ def create_app(
         cadence per flight phase, the interrogators (DF11) and the meteo yield."""
         return render_template("stats.html", airport_icao=cfg.AIRPORT_ICAO)
 
-    @app.route("/api/stats/climate")
-    def stats_climate_api():
-        """The Climate tab of the Statistics page (from 2026-12-28, web/api/climate.py):
+    @app.route("/api/sounding/climate")
+    def sounding_climate_api():
+        """The Climate view of the Sounding page (from 2026-12-28, web/api/climate.py):
         ?m=<measure>&days=<365 | 730 | 0 = everything stored> → the measure per UTC
         day, by hour of the day, by month, by landing runway and by the surface
         wind of the METAR.  Measures: edr, aci, ws, ga, land, rwyuse, llj, inv,

@@ -259,7 +259,7 @@ mode_s_wind/
 │   │   ├── spacetime.py       # Windshear page ST view: headwind change of every band of every flight
 │   │   ├── mast.py            # Kivenlahti mast: series, hour means, profile with Mode S / MEPS / sonde, comparison
 │   │   ├── health.py          # System health indicators of the Statistics page
-│   │   └── climate.py         # Climate tab of the Statistics page: a measure by day, hour of the day, month, runway and surface wind (reads only; landings and METARs kept in memory)
+│   │   └── climate.py         # Climate view of the Sounding page: a measure by day, hour of the day, month, runway and surface wind (reads only; landings and METARs kept in memory)
 │   └── templates/
 │       ├── base.html          # Navbar, status indicator, config badges
 │       ├── _about.html        # The About window (author, receiver site, MODE-S Wind in a nutshell), included by base.html
@@ -299,6 +299,7 @@ mode_s_wind/
 │       ├── hw_profile.js      # The headwind profile of one flight (Windshear Approach History click, phone History card; from 31 Oct 2026)
 │       ├── flights.js         # Flights page: list, search, map, vertical profile, time series (from 29 Oct 2026)
 │       ├── sounding.js        # Sounding page: sources, data table, diagram controls
+│       ├── sndclim.js         # Sounding page: Climate view — year grid, hour and month charts, runway bars, wind diagram (canvas)
 │       ├── timeheight.js      # Sounding page: time–height section of the hourly profiles
 │       ├── mast.js            # Sounding page: the Mast view (tiles, profile, time series, comparison)
 │       ├── windmap.js         # Wind map barb rendering + controls
@@ -329,7 +330,6 @@ mode_s_wind/
 │       ├── gps_aircraft.js    # GPS Aircraft page: key figures, day chart, calendar, flights; overview: weekday × hour, types, airlines (2026-11-08)
 │       ├── stats.js           # Statistics page: polling, tables, rate chart, signal histogram, range rings, system health (also embedded in /app, window.MST_EMBED / MsStats)
 │       ├── mlat_map.js        # Own MLAT map (Statistics → MLAT → Map, MLAT right): our own position fixes against the broadcast ADS-B tracks
-│       ├── stats_climate.js   # Statistics page, Climate tab: year grid, hour and month charts, runway bars, wind diagram (canvas)
 │       ├── panel_order.js     # Statistics page: the panels can be dragged into another order by their title bar and folded to it (also the MLAT tab's Recorder and Charts views, and the phone's Statistics and MLAT Charts); kept in the browser
 │       ├── mlat_charts.js     # MLAT tab, Charts view: statistics of the own position fixes (error over time and by distance, scatter, clock, aircraft, unresolved)
 │       └── maintenance.js     # Maintenance page client-side logic (purge controls, autopurge, stats)
