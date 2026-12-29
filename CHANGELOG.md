@@ -8,7 +8,7 @@ This file keeps the technical detail of every change; `doc/whats_new.md` is its 
 
 ---
 
-## v.29122026 — 2026-12-29 (Sounding page, Climate: a day or a span of days picked on the year panel and drawn against the normal; Windshear page and the phone app: the runway in use along the top of every chart; Windshear page: a short map bar with a Settings window, More → Heights, the full-width chart ends beside the open Approach History; the Sounding guide 3.19, the Windshear guide 2.64, the Mobile guide 2.04)
+## v.29122026 — 2026-12-29 (Sounding page, Climate: a day or a span of days picked on the year panel and drawn against the normal; Windshear page and the phone app: the runway in use along the top of every chart; Windshear page: a short map bar with a Settings window, More → Heights, the full-width chart ends beside the open Approach History, Wind TW shows values at the three heights and Heights works in it; the Sounding guide 3.19, the Windshear guide 2.64, the Mobile guide 2.04)
 
 ### Climate: a day or a storm against the normal (`web/api/climate.py`, `web/app.py`, `static/js/sndclim.js`, `static/js/sounding.js`, `web/templates/sounding.html`)
 
@@ -44,6 +44,17 @@ The bar over the map had grown to 16 items and 1 091 px (two thirds of the map o
 - **The full-width chart and the Approach History**: with the history open the chart panel ends 8 px right of it (`WR_APH_GAP`) instead of lying over its right side — 1 044 px beside a 540-px history on a 1920 screen. It is never narrower than the half-width chart (a history in Hi mode, or a narrow window: the two then overlap as before), and the half-width chart is unchanged. The chart is drawn again when the history is opened or closed and when its width changes (a `ResizeObserver` on `#ws-aphist-panel`: the table filling, « / », Lo / Hi, the reports list).
 
 **Tests.** `t_setbar.js` (browser, the sandbox's replayed day, 48 of 48): the eight buttons of the bar in order, the others and the count hidden while the window is closed; bar 549 px, its edges on those of the half-width chart panel, the buttons evenly spread; the window's place (level with the chart panel, its right edge on the bar's), everything inside it; Vec, Lbl, Hist, Hover, the style and ATC lbl step and store from the window; Heights greyed with Wind off, on with Wind HW, stored under the old key; Esc, ✕, the button, open remembered over a reload; the chart 1 073 px with the history closed, 8 px beside the open history, back to 1 073 px beside the minimised history, 537 px at half width with and without the history; the chart's width at 2560, 1600, 1541, 1540, 1441, 1440, 1321, 1320 and 1280 px equal to that under the long bar; the tight bar and the window inside the map at 1000 and 900 px; both themes. The runway band (18 of 18) and the More-heights run passed again; of the half-width test's 32 checks the two that expected "half = full ÷ 2" with the history open now differ, as intended.
+
+### Windshear page: Wind TW shows more than the strongest value (`static/js/windshear.js`, `web/templates/windshear.html`)
+
+With **Wind TW** the map coloured every piece of a final with more than 5 kt of tailwind but put a number on the strongest piece only, without its height, and the Heights button was greyed — with tailwind at every height, one value.
+
+- **TW, Heights off**: a value at **1 000 / 2 000 / 3 000 ft** wherever that piece has tailwind over 5 kt (no band, no value), and at the **strongest piece** of each final, which says `max` after its height (`−12 2600 ft max`; when it is one of the three heights, that value is the marked one). In TW every value has its height after it (the `lblM` label of Heights), since only some heights have one.
+- **TW, Heights on**: the button is now enabled in TW (`mbtn.disabled = wsFwMode === 'off'`) and gives a value at every piece with tailwind that fits at the map's zoom.
+- **Order and room** (`wsDrawFw()`): the strongest of every final first, then the three heights, then the others from the lowest; a value that would touch one already placed is left out, and so is one that would lie on another final's band — except the strongest, which is shown there too. `zoomend` redraws the layer in TW always (which values fit goes by the zoom).
+- HW is unchanged (three values without heights; with Heights every height). The box at the lower left is unchanged. Tooltips of the Wind and Heights buttons say the new behaviour. The phone app's and the Pilot page's TW still show the one strongest value.
+
+**Tests.** `t_fwtw.js` (browser; the final-wind answer rewritten per case, 19 of 19): tailwind everywhere with the strongest at 2 600 ft → four values with heights, one `max`; Heights on → more, at zoom 11 every band, far out fewer but the strongest always; XW after each value; Wind off → none, Heights greyed; HW → three values without heights; the strongest at 2 000 ft → three values, that one marked; tailwind only above 1 600 ft → no value at 1 000 ft, with Heights 1 800–3 000 ft only; no tailwind → nothing; three finals → a `max` for each, none touching, none on a wrong height; HW with Heights unchanged. `t_setbar.js` 48 of 48 again.
 
 ### Documentation
 

@@ -2027,7 +2027,7 @@ let wsFwXw = (() => { try { return localStorage.getItem('ms_ws_finwind_xw') === 
 const _fwXw = v => { const r = Math.round(v); return r ? `${Math.abs(r)}${r > 0 ? 'R' : 'L'}` : '0'; };
 const _fwXwOn = b => wsFwXw && b.xw != null;        // an older server sends no xw
 // Heights button ("More" until 29 Dec 2026, now in the Settings window; from 27 Dec 2026;
-// ms_ws_finwind_more, default off; with HW only, as More heights on the
+// ms_ws_finwind_more, default off; with HW — and from 29 Dec 2026 with TW —, as More heights on the
 // Pilot page's map): a value at every 200-ft band that fits at the map's zoom, each with its height
 // after it ("+6 · 8R 1200 ft").  First the values at 1 000 / 2 000 / 3 000 ft of every final, then the
 // others from the lowest; a value that would touch one already placed (of any final) or lie on
@@ -2096,12 +2096,16 @@ function wsDrawFw() {
   const xbtn = document.getElementById('ws-fwx-btn');
   if (xbtn) { xbtn.disabled = wsFwMode === 'off'; xbtn.classList.toggle('active', wsFwXw && wsFwMode !== 'off'); }
   const mbtn = document.getElementById('ws-fwm-btn');
-  if (mbtn) { mbtn.disabled = wsFwMode !== 'hw'; mbtn.classList.toggle('active', wsFwMore && wsFwMode === 'hw'); }
+  if (mbtn) { mbtn.disabled = wsFwMode === 'off'; mbtn.classList.toggle('active', wsFwMore && wsFwMode !== 'off'); }   // in TW too (from 2026-12-29)
   if (wsFwMode === 'off' || !WF.data || WF.min !== wsFwMin()) return;
   const kind = wsFwKind(), tw = kind === 'tw', under = kind !== 'hw', light = wsMapLight();
   const halo = wsIsAtc() ? AtcDisplay.pal().bg : light ? '#ffffff' : '#0b1220';
   const ink = light ? '#0b1220' : '#f1f5f9';
-  const more = wsFwMore && !tw, todo = [], placed = [], bandPts = [];
+  // TW (from 2026-12-29): a value at 1 000 / 2 000 / 3 000 ft where there is tailwind and at the strongest
+  // piece of each final (marked "max"), with Heights at every piece that fits — always with the height
+  // after it, since only some heights have a value.  Until then TW showed the one strongest value,
+  // without its height, and Heights was for HW only.
+  const more = wsFwMore, todo = [], placed = [], bandPts = [];
   for (const rw of (WF.data.rwys || [])) {
     const ln = wsFwLine(rw), at = d => _fwDest(ln.o, ln.brg, d - ln.d0);
     // the labels stand on the outer side of a pair of parallel finals
@@ -2109,17 +2113,18 @@ function wsDrawFw() {
     // with the crosswind the label is wider: it is hung by its near edge, so that it grows away from the band
     const sx = Math.sin(side * Math.PI / 180), edge = Math.abs(sx) < 0.35 ? 'c' : sx > 0 ? 'e' : 'w';
     // More: the value with its height, hung by its near edge; drawn after the bands of all finals (below)
-    const lblM = (b, col) => {
+    const lblM = (b, col, max) => {
       const ll = _fwDest(at((b.d[0] + b.d[1]) / 2), side, 0.45), p = map.latLngToLayerPoint(ll);
-      const txt = `${_fwKt(b.hw)}${_fwXwOn(b) ? ` \u00b7 ${_fwXw(b.xw)}` : ''}`, ft = `${b.ft} ft`;
-      const w = Math.max(22, txt.length * 6.1) + 6 + 4 + ft.length * 5.5;       // the text's width, estimated
+      const txt = `${_fwKt(b.hw)}${_fwXwOn(b) ? ` \u00b7 ${_fwXw(b.xw)}` : ''}`, ft = `${b.ft} ft${max ? ' max' : ''}`;
+      const w = Math.max(22, txt.length * 6.1) + 6 + 4 + ft.length * 5.5;       // the text's width, estimated (with " max" when marked)
       const x0 = edge === 'e' ? p.x : edge === 'w' ? p.x - w : p.x - w / 2;
       const bx = { x: x0 - 2, y: p.y - 8, w: w + 4, h: 16 };
       if (placed.some(q => bx.x < q.x + q.w && q.x < bx.x + bx.w && bx.y < q.y + q.h && q.y < bx.y + bx.h)) return;
-      if (bandPts.some(q => q.rwy !== rw.rwy && q.x > bx.x - 5 && q.x < bx.x + bx.w + 5 && q.y > bx.y - 5 && q.y < bx.y + bx.h + 5)) return;
+      // (the strongest tailwind of a final is shown even where it lies on another final's band)
+      if (!max && bandPts.some(q => q.rwy !== rw.rwy && q.x > bx.x - 5 && q.x < bx.x + bx.w + 5 && q.y > bx.y - 5 && q.y < bx.y + bx.h + 5)) return;
       placed.push(bx);
       L.marker(ll, { pane: 'wsFwPane', interactive: false, keyboard: false,
-        icon: L.divIcon({ className: `ws-fw-lbl ws-fw-lbl-x ws-fw-lbl-m ws-fw-lbl-${edge}`, iconSize: [130, 14], iconAnchor: [edge === 'e' ? 0 : edge === 'w' ? 130 : 65, 7],
+        icon: L.divIcon({ className: `ws-fw-lbl ws-fw-lbl-x ws-fw-lbl-m ws-fw-lbl-${edge}${max ? ' ws-fw-lbl-max' : ''}`, iconSize: [150, 14], iconAnchor: [edge === 'e' ? 0 : edge === 'w' ? 150 : 75, 7],
           html: `<span style="color:${ink};border-color:${col}">${txt}</span><small style="color:${ink}">${ft}</small>` }) }).addTo(wsFwLayer);
     };
     const lbl = (b, col) => L.marker(_fwDest(at((b.d[0] + b.d[1]) / 2), side, 0.45), {
@@ -2139,20 +2144,26 @@ function wsDrawFw() {
       // under the EDR lines: wide enough to show on both sides of them (TW 9 px; the whole final 11 px, lighter)
       L.polyline(p, { renderer: wsFwRenderer, interactive: false, color: col, lineCap: 'butt',
         weight: tw ? 9 : under ? 11 : 5.5, opacity: tw ? 0.8 : under ? 0.6 : 0.95 }).addTo(wsFwLayer);
-      if (more) {
-        todo.push({ b, col, put: lblM });
+      if (more || tw) {
+        if (more || _fwMain(b)) todo.push({ b, col, put: lblM });
         for (const f of [0, 0.25, 0.5, 0.75, 1]) {             // the band as an obstacle for the other finals' values
           const q = map.latLngToLayerPoint(at(b.d[0] + (b.d[1] - b.d[0]) * f)); bandPts.push({ rwy: rw.rwy, x: q.x, y: q.y });
         }
       }
-      else if (!tw && _fwMain(b)) lbl(b, col);
+      else if (_fwMain(b)) lbl(b, col);
       if (tw && (!worst || b.hw < worst.hw)) worst = b;
     }
-    if (tw && worst) lbl(worst, wsFwCol(worst.hw, 'tw'));
+    if (tw && worst) {                                     // the strongest piece: always in the list, marked
+      let t = todo.find(q => q.b === worst);
+      if (!t) todo.push(t = { b: worst, col: wsFwCol(worst.hw, 'tw'), put: lblM });
+      t.max = true;
+    }
   }
-  // More: first the three heights of the box for every final, then the others from the lowest
-  for (const t of todo) if (_fwMain(t.b)) t.put(t.b, t.col);
-  for (const t of todo.filter(t => !_fwMain(t.b)).sort((x, y) => x.b.ft - y.b.ft)) t.put(t.b, t.col);
+  // the values with heights: first the strongest tailwind of every final (TW), then the three heights of
+  // the box, then the others from the lowest — a value that would touch one already placed is left out
+  for (const t of todo) if (t.max) t.put(t.b, t.col, true);
+  for (const t of todo) if (!t.max && _fwMain(t.b)) t.put(t.b, t.col);
+  for (const t of todo.filter(t => !t.max && !_fwMain(t.b)).sort((x, y) => x.b.ft - y.b.ft)) t.put(t.b, t.col);
 }
 // the wind part of the summary box at the lower left (after the EDR part when both are on)
 function wsFwHtml() {
@@ -2201,7 +2212,7 @@ function wsFwHtml() {
     try { localStorage.setItem('ms_ws_finwind_more', wsFwMore ? '1' : '0'); } catch (_) {}
     wsDrawFw();
   });
-  map.on('zoomend', () => { if (wsFwMore && wsFwMode === 'hw') wsDrawFw(); });      // which values fit goes by the zoom
+  map.on('zoomend', () => { if (wsFwMode === 'tw' || (wsFwMore && wsFwMode === 'hw')) wsDrawFw(); });      // which values fit goes by the zoom
   if (wsFwNarrow.addEventListener) wsFwNarrow.addEventListener('change', () => wsDrawFw());
   wsDrawFw();                              // the button's text and state at once
   wsLoadFw(true);

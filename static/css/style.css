@@ -1010,7 +1010,8 @@ main { position: fixed; top: var(--navbar-h); left: 0; right: 0;
   font: 600 10px/13px Consolas, 'Cascadia Mono', 'Roboto Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
   text-shadow: 0 0 2px #000, 0 0 3px #000; white-space: nowrap; }
 [data-theme="light"] .ws-fw-lbl span, .ws-map-light .ws-fw-lbl span { text-shadow: 0 0 2px #fff, 0 0 3px #fff; }
-/* More (from 2026-12-27): the height after each value, smaller and fainter */
+/* More (from 2026-12-27; Heights from 2026-12-29): the height after each value, smaller and fainter;
+   in TW (from 2026-12-29) every value has it, and the strongest tailwind of a final says "max" after it */
 .ws-fw-lbl-m small { margin-left: 4px; opacity: 0.75; white-space: nowrap;
   font: 9px/13px Consolas, 'Cascadia Mono', 'Roboto Mono', 'DejaVu Sans Mono', ui-monospace, monospace;
   text-shadow: 0 0 2px #000, 0 0 3px #000; }
