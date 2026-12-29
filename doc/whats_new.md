@@ -4,12 +4,13 @@ Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY) and lists what is **New**, what has **Changed** and what is **Fixed**,
 one line each, as things stand at the end of that day. The technical history is in CHANGELOG.md.
 
-## v.29122026 — Climate: a day or a storm against the normal
+## v.29122026 — Climate: a day or a storm against the normal; the runway in use on every Windshear chart
 
 **New**
 - Sounding page, Climate: **click a day** of the year panel, or **drag over several days**, and they are drawn against the normal: ◆ marks by hour, by month and by runway, the days' wind reports as dots on the wind diagram, and a line with their numbers and the day's rank (*the highest of 81 days*). ← → another day, Shift + ← → longer or shorter, Esc lets go; a button opens the days in Time–height.
+- Windshear page and the phone app: the **runway in use** along the top of every chart (ACI, WS, EDR, ST and the boundary layer's Wind and T) — a bar in the runway's colour and *RWY 15* where it changes, *RWY 15+22* when two directions are landed on in turn.
 
-**Guides:** Sounding guide 3.19 (a day or a storm against the normal).
+**Guides:** Sounding guide 3.19 (a day or a storm against the normal), Windshear guide 2.62 and Mobile guide 2.04 (the runway in use).
 
 ## v.28122026 — Climate view; one day at half width; a quiet night is no longer a fault; turbulence fix
 

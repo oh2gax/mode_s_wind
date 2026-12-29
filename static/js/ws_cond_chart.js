@@ -38,6 +38,14 @@
  * as a narrow column at the right of each hour (its speeds, or its temperature
  * against the surface — the METAR of the hour, else its own 2 m — at its
  * heights, ft MSL of the mast site), with an amber cap on top.
+ *
+ * The runway in use along the top of the plot (from 2026-12-29, _rwyBand): the
+ * flight columns of the BL view have had a coloured bar and "RWY dd" along
+ * their top; the same is now drawn on the ACI / EDR / WS chart (from the
+ * landings in d.aph), on the space–time chart (from st.flights) and on the BL
+ * view's hourly fields (from d.fl, or from d.rwy — landings [{ts, runway}] —
+ * when the caller has not loaded the flights).  Direction only (22, not 22L).
+ * d.rwyBand === false leaves it out.
  */
 'use strict';
 
@@ -49,6 +57,91 @@ const WsCondChart = (() => {
   const COND_LVL_COLORS = ['#34d399', '#a3e635', '#facc15', '#fb923c', '#f87171'];
   const COND_LVL_TEXT_LIGHT = ['#047857', '#4d7c0f', '#a16207', '#c2410c', '#b91c1c'];
   const isLight = () => document.documentElement.dataset.theme === 'light';
+
+  // ── The runway in use along the top of a plot (from 2026-12-29) ─────────────
+  // The colours of the runway directions (as the BL view's flight columns, 2026-11)
+  const RWY_DIRC = { '04': '#38bdf8', '05': '#38bdf8', '15': '#f59e0b', '14': '#f59e0b', '16': '#f59e0b', '22': '#2dd4bf', '23': '#2dd4bf', '33': '#f472b6', '34': '#f472b6', '32': '#f472b6' };
+  const RWY_HOLD_MS = 45 * 60_000;      // a landing stands for its runway until the next one, at most this long
+  const RWY_BAR = 4;                    // px
+  const RWY_MIN_SHARE = 0.25;           // a direction is shown from this share of a stretch …
+  const RWY_KEEP_SHARE = 0.08;          // … and, once shown, kept down to this one (two runways in turn do not flicker)
+  // '22L' → '22'; without a runway name the heading (deg) rounded to tens; '' when neither is known
+  const _rwyDir = (rw, hdg) => (rw && /^\d\d/.test(String(rw)) ? String(rw).slice(0, 2)
+    : hdg != null ? String(Math.round(hdg / 10) % 36 || 36).padStart(2, '0') : '');
+  /**
+   * items: [{ms, dir}] — the landings (or, when a view shows departures only, the departures: g.dep).
+   * g: { L, PW, T, t0, nowMs, xOf, CT, light, dep }.  Each one stands from its time to the next one, at most
+   * RWY_HOLD_MS; a longer gap stays empty (no landings: the runway is not known).  The time axis is cut into
+   * stretches of 15 min or more (at least 6 px); a stretch shows the directions that had RWY_MIN_SHARE or more
+   * of its time (RWY_KEEP_SHARE for a direction the stretch before showed), at most two — two directions in
+   * use at once give a bar of two colours and "RWY 15+22".
+   * A single stretch with one runway between two stretches with the same two runways shows both.  A label stands where
+   * the bar differs from what the last label said, as soon as there is room after that label.
+   * Returns the stretches [{t0, t1, dirs}] (tests, and nothing else).
+   */
+  function _rwyBand(ctx, items, g) {
+    const { L, PW, T, t0, nowMs, xOf, CT, light } = g;
+    const it = (items || []).filter(i => i && i.dir && i.ms <= nowMs && i.ms >= t0 - RWY_HOLD_MS).sort((a, b) => a.ms - b.ms);
+    if (!it.length || PW <= 0) return [];
+    const spanMs = nowMs - t0;
+    const binMs = ([15, 20, 30, 60, 120, 180, 360].find(m => m * 60_000 / spanMs * PW >= 6) || 360) * 60_000;
+    const bins = new Map();                             // stretch number → { c0, c1 (covered), ms: {dir: ms} }
+    for (let i = 0; i < it.length; i++) {
+      const a = Math.max(t0, it[i].ms), b = Math.min(nowMs, it[i].ms + RWY_HOLD_MS, i + 1 < it.length ? it[i + 1].ms : Infinity);
+      for (let k = Math.floor(a / binMs); k * binMs < b; k++) {
+        const lo = Math.max(a, k * binMs), hi = Math.min(b, (k + 1) * binMs);
+        if (hi <= lo) continue;
+        let o = bins.get(k); if (!o) { o = { c0: lo, c1: hi, ms: {} }; bins.set(k, o); }
+        o.c0 = Math.min(o.c0, lo); o.c1 = Math.max(o.c1, hi); o.ms[it[i].dir] = (o.ms[it[i].dir] || 0) + hi - lo;
+      }
+    }
+    // the directions of each stretch: by share, a shown one kept down to RWY_KEEP_SHARE …
+    const ks = [...bins.keys()].sort((a, b) => a - b), D = new Map();
+    let prev = [], prevK = null;
+    for (const k of ks) {
+      const o = bins.get(k), tot = Object.values(o.ms).reduce((x, y) => x + y, 0);
+      if (prevK !== k - 1) prev = [];                    // after a gap nothing is carried over
+      const dirs = Object.entries(o.ms).filter(e => e[1] >= (prev.includes(e[0]) ? RWY_KEEP_SHARE : RWY_MIN_SHARE) * tot)
+        .sort((x, y) => y[1] - x[1]).slice(0, 2).map(e => e[0]);
+      D.set(k, dirs); prev = dirs; prevK = k;
+    }
+    // … and when the stretches on both sides show the same two runways, a stretch between them that has only
+    // one of the two shows both (a second runway with a landing every half hour is in use all the time, not
+    // every other quarter)
+    for (const k of ks) {
+      const a = D.get(k - 1), b = D.get(k + 1), d = D.get(k);
+      if (a && b && d.length === 1 && a.length === 2 && b.length === 2 && a.includes(d[0]) && b.includes(d[0])) {
+        const x = a.find(q => q !== d[0] && b.includes(q)); if (x) d.push(x);
+      }
+    }
+    const out = [];
+    ctx.save(); ctx.beginPath(); ctx.rect(L, T, PW, 20); ctx.clip();
+    ctx.font = 'bold 9px "Courier New",monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    let lastLbl = -1e9, shown = null;                    // shown: what the last label said
+    for (const k of ks) {
+      const o = bins.get(k), dirs = D.get(k).slice().sort();
+      if (!dirs.length) continue;
+      const x0 = xOf(o.c0), x1 = xOf(o.c1), hh = RWY_BAR / dirs.length;
+      dirs.forEach((dd, i) => { ctx.fillStyle = RWY_DIRC[dd] || CT.roseLabel; ctx.fillRect(x0, T + i * hh, x1 - x0 + 0.5, hh); });
+      out.push({ t0: o.c0, t1: o.c1, dirs });
+      // a label where the bar differs from what the last label said, as soon as there is room for it
+      const key = dirs.join('+'), lx = Math.max(L, x0);
+      if (key !== shown && lx >= lastLbl) {
+        const head = g.dep ? 'DEP ' : 'RWY ', parts = [[head, RWY_DIRC[dirs[0]] || CT.roseLabel]];
+        dirs.forEach((dd, i) => { if (i) parts.push(['+', light ? '#334155' : '#e2e8f0']); parts.push([dd, RWY_DIRC[dd] || CT.roseLabel]); });
+        const wAll = ctx.measureText(parts.map(q => q[0]).join('')).width;
+        if (lx + 2 + wAll <= L + PW) {
+          let x = lx + 2; const y = T + RWY_BAR + 10;
+          ctx.strokeStyle = light ? '#ffffff' : '#0f172a'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+          ctx.strokeText(parts.map(q => q[0]).join(''), x, y);
+          for (const [t, c] of parts) { ctx.fillStyle = c; ctx.fillText(t, x, y); x += ctx.measureText(t).width; }
+          lastLbl = lx + wAll + 8; shown = key;
+        }
+      }
+    }
+    ctx.restore();
+    return out;
+  }
   const _condLvl = idx => idx == null ? null : idx < 2 ? 0 : idx < 4 ? 1 : idx < 6 ? 2 : idx < 8 ? 3 : 4;
   function _condTextColor(idx) {
     const l = _condLvl(idx);
@@ -277,6 +370,14 @@ const WsCondChart = (() => {
     if (withWs) wsSum = _drawWsStrip(ctx, { L, PW, WT, WH, t0, nowMs, xOf, CT, light, grey, T, PH,
                                              wrAphEntries, wrDepEntries, wrGaEvents, wrCondFetchedMs, wrHistDots });
     if (withWs && wsSum) _drawOfficial(ctx, { L, PW, WT, WH, t0, nowMs, xOf, light, T, wxMet, wxRep, wrHistDots }, wsSum);
+
+    // the runway in use along the top of the first part (from 2026-12-29): the landings' runway;
+    // a view with departures only (the page's Dep) shows theirs, marked DEP
+    if (d.rwyBand !== false) {
+      const ldg = wrAphEntries.map(e => ({ ms: e.ts * 1000, dir: _rwyDir(e.runway || (e.shear && e.shear.rwy)) }));
+      const dep = ldg.length ? [] : wrDepEntries.map(e => ({ ms: e.ts * 1000, dir: _rwyDir(e.runway || (e.shear && e.shear.rwy)) }));
+      wrHistDots.rwy = _rwyBand(ctx, ldg.length ? ldg : dep, { L, PW, T, t0, nowMs, xOf, CT, light, dep: !ldg.length });
+    }
 
     // ── Readout ────────────────────────────────────────────────────────────────
     if (!readout) return wrHistDots;
@@ -734,6 +835,11 @@ const WsCondChart = (() => {
         cell: { t1, t2, b, med, items: list.map(e => ({ ts: e.f.ts, cs: e.f.cs, type: e.f.type, ph: e.f.ph, rwy: e.f.rwy,
                                                         lvl: e.f.lvl, a: e.a, wd: e.wd, ws: e.ws })) } });
     }
+    if (d.rwyBand !== false) {                           // the runway in use along the top (from 2026-12-29)
+      const ldg = fl.filter(f => f.ph !== 'dep').map(f => ({ ms: f.ts * 1000, dir: _rwyDir(f.rwy) }));
+      const dep = ldg.length ? [] : fl.map(f => ({ ms: f.ts * 1000, dir: _rwyDir(f.rwy) }));
+      dots.rwy = _rwyBand(ctx, ldg.length ? ldg : dep, { L, PW, T, t0, nowMs, xOf, CT, light, dep: !ldg.length });
+    }
     if (readout) readout.textContent = `${nArr} landings · ${nDep} departures · ${strong} band${strong === 1 ? '' : 's'} beyond the advisory limit`;
     return dots;
   }
@@ -846,8 +952,7 @@ const WsCondChart = (() => {
     // not drawn; they stay in `all`, so a landing's reference (the flights of the previous 45 min) is the same
     const rows = all.filter(f => f.t * 1000 >= t0 - FL_HOLD * 1000 && f.t * 1000 <= nowMs && !(d.flNoDep && f.k === 'd'));
     const LV = { adv: '#3b82f6', wsa: '#d97706', mba: '#ef4444' };
-    const DIRC = { '04': '#38bdf8', '05': '#38bdf8', '15': '#f59e0b', '14': '#f59e0b', '16': '#f59e0b', '22': '#2dd4bf', '23': '#2dd4bf', '33': '#f472b6', '34': '#f472b6', '32': '#f472b6' };
-    const rwDir = f => (f.rw && /^\d\d/.test(f.rw) ? f.rw.slice(0, 2) : f.h != null ? String(Math.round(f.h / 10) % 36 || 36).padStart(2, '0') : '?');
+    const DIRC = RWY_DIRC, rwDir = f => _rwyDir(f.rw, f.h) || '?';
     const plotBg = CT.roseBg;
     const cols = [];
     let nA = 0, nD = 0;
@@ -1126,6 +1231,14 @@ const WsCondChart = (() => {
     const tt = ctx.measureText(TITLE[field] || TITLE.wind).width + 5 + 24 + (d.labelR || 0) <= W ? TITLE[field] || TITLE.wind : SHORT[field] || SHORT.wind;
     ctx.fillText(tt, 5, 5);
     ctx.textAlign = 'right'; ctx.fillText(d.rangeLabel || wrRangeLabel(hours), W - 5 - (d.labelR || 0), 5);
+    // the runway in use along the top of the hourly fields (from 2026-12-29), from the flights' landings;
+    // the flight fields have it on their columns (_drawFlights)
+    // (d.rwy: landings [{ts, runway}] for a caller that has not loaded the flights — the phone's hourly fields)
+    if (!isFl && d.rwyBand !== false) {
+      const it = Array.isArray(d.fl) && d.fl.length ? d.fl.filter(f => f && f.k === 'a').map(f => ({ ms: f.t * 1000, dir: _rwyDir(f.rw, f.h) }))
+        : (d.rwy || []).map(e => ({ ms: e.ts * 1000, dir: _rwyDir(e.runway) }));
+      if (it.length) dots.rwy = _rwyBand(ctx, it, { L, PW, T, t0, nowMs, xOf, CT, light });
+    }
     // the readout's first line kept short (from 2026-10-30; the inversion's 600–1000 ft is in its hover text):
     // a longer line wrapped and changed the chart's height when an inversion came or went
     if (readout) {
@@ -1161,5 +1274,5 @@ const WsCondChart = (() => {
     return dots;
   }
 
-  return { draw, drawBoundaryLayer, drawSpaceTime, rangeLabel: wrRangeLabel };
+  return { draw, drawBoundaryLayer, drawSpaceTime, rangeLabel: wrRangeLabel, _rwyBand, _rwyDir };
 })();

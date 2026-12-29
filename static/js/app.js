@@ -588,11 +588,11 @@
       const c2 = cv2.getContext('2d');
       c2.setTransform(dpr, 0, 0, dpr, 0, 0);
       A.dots2 = WsCondChart.drawBoundaryLayer(c2, W, H2, $('app-aci-blro'), {
-        bl: A.bl, fl: A.fl, hours: A.hours, field: bl2Field(), fetchedMs: A.bl ? A.fetched : 0, nowMs, L: 24, mast: aciMastOn() ? A.mast : null });
+        bl: A.bl, fl: A.fl, rwy: A.aph, hours: A.hours, field: bl2Field(), fetchedMs: A.bl ? A.fetched : 0, nowMs, L: 24, mast: aciMastOn() ? A.mast : null });
     } else A.dots2 = [];
     if (isBl()) {                    // boundary layer: no flight list under it
       A.dots = WsCondChart.drawBoundaryLayer(ctx, W, H, $('app-aci-readout'), {
-        bl: A.bl, fl: A.fl, hours: A.hours, field: blField(), fetchedMs: A.bl ? A.fetched : 0, mast: aciMastOn() ? A.mast : null });
+        bl: A.bl, fl: A.fl, rwy: A.aph, hours: A.hours, field: blField(), fetchedMs: A.bl ? A.fetched : 0, mast: aciMastOn() ? A.mast : null });   // rwy: the landings for the runway band of the hourly fields (2026-12-29)
       $('app-aci-list').innerHTML = '';
       return;
     }
@@ -1705,7 +1705,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // left margin 24 px as the chart above, so the hours line up
     IW.dots2 = WsCondChart.drawBoundaryLayer(ctx, W, H, $('app-ils-blro'), {
-      bl: IW.bl, fl: IW.fl, flNoDep: !ilsDeps(), hours: parseInt(I.wsh, 10) || 3, field: ilsBlField(), fetchedMs: IW.bl ? IW.blAt : 0, L: 24,
+      bl: IW.bl, fl: IW.fl, rwy: IW.aph, flNoDep: !ilsDeps(), hours: parseInt(I.wsh, 10) || 3, field: ilsBlField(), fetchedMs: IW.bl ? IW.blAt : 0, L: 24,
       mast: I.blmast === 'on' && !ilsBlFl() ? IW.mast : null });
   }
   $('app-ils-blpick').textContent = ilsBlHint();
