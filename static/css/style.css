@@ -1034,8 +1034,8 @@ main { position: fixed; top: var(--navbar-h); left: 0; right: 0;
 .ws-vec-btn.active        { background: #0e7490; border-color: #0e7490; }   /* speed vectors on (29 Oct 2026) */
 /* The Windshear map bar keeps its places (from 2026-11-02, as the Live Map): each stepping
    button as wide as its longest text; EDR All/App/Dep, Rings and Hover always shown, greyed
-   while they do not apply; on a narrow window the traffic count is cut short (its title has it all) */
-.ws-map-controls button { box-sizing: border-box; text-align: center; }
+   while they do not apply; the traffic count is in the Settings window (from 2026-12-29) */
+.ws-map-controls button, .ws-set-panel button { box-sizing: border-box; text-align: center; }
 #ws-ils-filter { min-width: 76px; }
 #ws-vec-btn    { min-width: 67px; }
 #ws-lbl-btn    { min-width: 74px; }
@@ -1044,42 +1044,44 @@ main { position: fixed; top: var(--navbar-h); left: 0; right: 0;
 #ws-edrph-btn  { min-width: 39px; }
 #ws-fw-btn     { min-width: 64px; }   /* Wind / Wind HW / Wind TW (from 2026-12-18) */
 #ws-fwx-btn    { min-width: 34px; }   /* XW: the crosswind beside the wind values (from 2026-12-21) */
-#ws-fwm-btn    { min-width: 44px; }   /* More: a value at every 200-ft height that fits (from 2026-12-27) */
+#ws-fwm-btn    { min-width: 58px; }   /* Heights (More until 2026-12-29): a value at every 200-ft height that fits (from 2026-12-27) */
 #ws-style-btn  { min-width: 46px; }
 #ws-lbls-btn   { min-width: 58px; }
 #ws-rings-btn  { min-width: 62px; }
 #ws-hover-btn  { min-width: 66px; }
-.ws-map-controls button:disabled { opacity: 0.4; cursor: default; }
-/* The bar must clear the zoom buttons at the map's upper left at every width (measured again on
-   2026-12-27 with the More button: before, it reached over them between 1401 and about 1530 px):
-   up to 1600 px the count is cut short, up to 1540 px the bar is tighter and the Wind button says
-   HW / TW (the script's wsFwNarrow has the same width), up to 1440 px there is no count (the
-   strips' summary has it), up to 1320 px the buttons have 2 px less padding on each side */
-@media (max-width: 1600px) {
-  .ws-map-count { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.ws-map-controls button:disabled, .ws-set-panel button:disabled { opacity: 0.4; cursor: default; }
+/* The Settings window (from 2026-12-29): the bar keeps the seven buttons that are switched while the map
+   is watched, the others (and the traffic count) are in a window that opens under it, over the chart
+   panel — the same buttons, grouped under a caption, with the bar's button rules.  A little see-through
+   with a blur behind it, as the chart panel (a sibling of the bar for that, not a child).
+   The bar is now about 570 px whatever the window's width, so the four steps that
+   tightened it between 1600 and 1320 px are gone; one is left for a window under 1000 px (tighter,
+   the Wind button says HW / TW — the script's wsFwNarrow has the same width). */
+#ws-set-btn    { min-width: 80px; }
+.ws-set-panel {
+  position: absolute; top: 44px; right: 8px; z-index: 950;          /* level with the chart panel's top; over it and the bar */
+  width: 304px; box-sizing: border-box;
+  background: rgba(22, 32, 48, 0.90);
+  border: 1px solid var(--border); border-radius: 6px;
+  padding: 7px 9px 9px;
+  backdrop-filter: blur(5px);
 }
-@media (max-width: 1540px) {
+.ws-set-panel[hidden] { display: none; }
+.ws-set-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ws-set-head .ws-map-count { overflow: hidden; text-overflow: ellipsis; }
+.ws-set-x { font-size: 11px; line-height: 1; padding: 2px 6px 3px; border: 1px solid var(--border); border-radius: 3px; cursor: pointer; flex: none; }
+.ws-set-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 7px; }
+.ws-set-lbl { flex-basis: 100%; font-size: 11px; color: var(--text-3); }
+[data-theme="light"] .ws-set-panel { background: rgba(232, 237, 244, 0.90); }
+@media (max-width: 1000px) {
   .ws-map-controls { gap: 2px; }
-  #ws-fw-btn { min-width: 40px; }
-  #ws-fwx-btn { min-width: 30px; padding-left: 5px; padding-right: 5px; }
-  #ws-fwm-btn { min-width: 36px; padding-left: 4px; padding-right: 4px; }
-}
-@media (max-width: 1440px) {
-  .ws-map-count { display: none; }
-}
-@media (max-width: 1320px) {
-  .ws-map-controls button { padding-left: 6px; padding-right: 6px; }
+  .ws-map-controls button, .ws-set-panel button { padding-left: 6px; padding-right: 6px; }
   #ws-ils-filter { min-width: 72px; }
-  #ws-vec-btn    { min-width: 63px; }
-  #ws-lbl-btn    { min-width: 70px; }
-  #ws-hist-btn   { min-width: 49px; }
   #ws-edr-btn    { min-width: 74px; }
   #ws-edrph-btn  { min-width: 35px; }
   #ws-fw-btn     { min-width: 36px; }
-  #ws-style-btn  { min-width: 42px; }
-  #ws-lbls-btn   { min-width: 54px; }
-  #ws-rings-btn  { min-width: 58px; }
-  #ws-hover-btn  { min-width: 62px; }
+  #ws-fwx-btn    { min-width: 30px; padding-left: 5px; padding-right: 5px; }
+  #ws-set-btn    { min-width: 72px; }
 }
 
 /* Wind barb split button group  [ 🌬 Barbs | Auto ] */
@@ -3705,13 +3707,14 @@ body.sl-page { display: flex; align-items: flex-start; justify-content: center; 
    Grey), magenta (WR / ACI), purple (the chart panel) or blue (Apch Hist, the
    Approach History).  At the end of the file so it wins over the buttons' own
    colours above (sizes and fonts are kept). */
-.ws-map-controls button, .ws-windrose-panel button, .ws-aphist-panel button, .ws-stats-timerow button,
+.ws-map-controls button, .ws-set-panel button, .ws-windrose-panel button, .ws-aphist-panel button, .ws-stats-timerow button,
 .ws-ils-header button {
   background: var(--bg-2); color: var(--text-2); border-color: var(--border); }
-.ws-map-controls button:hover, .ws-windrose-panel button:hover, .ws-aphist-panel button:hover,
+.ws-map-controls button:hover, .ws-set-panel button:hover, .ws-windrose-panel button:hover, .ws-aphist-panel button:hover,
 .ws-stats-timerow button:hover, .ws-ils-header button:hover {
   background: var(--bg-3); color: var(--text-1); }
 .ws-map-controls button.active, .ws-map-controls button.active:hover,
+.ws-set-panel button.active, .ws-set-panel button.active:hover,
 .ws-windrose-panel button.active, .ws-windrose-panel button.active:hover,
 .ws-aphist-panel button.active, .ws-aphist-panel button.active:hover,
 .ws-stats-timerow button.active, .ws-stats-timerow button.active:hover,

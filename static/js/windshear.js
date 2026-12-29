@@ -488,7 +488,7 @@ function wsDrawCanvas(g, m, W, H) {
   if (atc) AtcDisplay.drawRings(g, m, W, H, wsRingNm, WS_AIRPORT_LAT, WS_AIRPORT_LON);
   const P = AtcDisplay.pal(), lbls = [];
   // the labels keep clear of the plots, the vectors and the panels over the map
-  const obst = lblA ? AtcDisplay.domObstacles(m, '.ws-map-controls, .ws-windrose-panel:not(.ws-windrose-hidden), .ws-aphist-panel:not(.ws-aphist-hidden), #ws-atc-legend, #ws-edr-sum, .leaflet-control-zoom, .ms-map-home') : null;
+  const obst = lblA ? AtcDisplay.domObstacles(m, '.ws-map-controls, #ws-set-panel, .ws-windrose-panel:not(.ws-windrose-hidden), .ws-aphist-panel:not(.ws-aphist-hidden), #ws-atc-legend, #ws-edr-sum, .leaflet-control-zoom, .ms-map-home') : null;
   // and of the approach lines, so that the leading aircraft on a final does not
   // put its label straight ahead over the line (from 30 Oct 2026; on the street maps
   // from their own ILS overlay, from 2026-11-02)
@@ -2018,7 +2018,7 @@ function wsDrawEdr() {
 const WS_FW_MODES = ['off', 'hw', 'tw'];
 const WS_FW_TXT = { off: 'Wind', hw: 'Wind HW', tw: 'Wind TW' };
 const WS_FW_TXT_S = { off: 'Wind', hw: 'HW', tw: 'TW' };     // on a window up to 1540 px wide (the bar must clear the zoom buttons; 1400 px before the More button, 2026-12-27)
-const wsFwNarrow = window.matchMedia ? window.matchMedia('(max-width: 1540px)') : { matches: false };
+const wsFwNarrow = window.matchMedia ? window.matchMedia('(max-width: 1000px)') : { matches: false };
 let wsFwMode = (() => { try { const v = localStorage.getItem('ms_ws_finwind'); return WS_FW_MODES.includes(v) ? v : 'off'; } catch (_) { return 'off'; } })();
 const WF = { data: null, at: 0, min: 0, geo: null, geoTried: false };
 // XW button (from 21 Dec 2026; ms_ws_finwind_xw, default off): the median crosswind of the same landings
@@ -2026,7 +2026,8 @@ const WF = { data: null, at: 0, min: 0, geo: null, geoTried: false };
 let wsFwXw = (() => { try { return localStorage.getItem('ms_ws_finwind_xw') === '1'; } catch (_) { return false; } })();
 const _fwXw = v => { const r = Math.round(v); return r ? `${Math.abs(r)}${r > 0 ? 'R' : 'L'}` : '0'; };
 const _fwXwOn = b => wsFwXw && b.xw != null;        // an older server sends no xw
-// More button (from 27 Dec 2026; ms_ws_finwind_more, default off; with HW only, as More heights on the
+// Heights button ("More" until 29 Dec 2026, now in the Settings window; from 27 Dec 2026;
+// ms_ws_finwind_more, default off; with HW only, as More heights on the
 // Pilot page's map): a value at every 200-ft band that fits at the map's zoom, each with its height
 // after it ("+6 · 8R 1200 ft").  First the values at 1 000 / 2 000 / 3 000 ft of every final, then the
 // others from the lowest; a value that would touch one already placed (of any final) or lie on
@@ -2205,6 +2206,35 @@ function wsFwHtml() {
   wsDrawFw();                              // the button's text and state at once
   wsLoadFw(true);
   setInterval(() => { if (wsFwMode !== 'off' && !document.hidden) wsLoadFw(); }, 60_000);
+})();
+
+// ── Settings window (from 2026-12-29) ────────────────────────────────────────
+// The bar keeps the buttons that are switched while the map is watched (aircraft, EDR and its
+// phase, Wind, XW, WR / ACI, Apch Hist); the others — Vec, Lbl, Hist, Hover, Heights, the map
+// style, ATC lbl, Rings — and the traffic count are in a window under the bar, opened with the
+// Settings button.  Only their place changed: ids, handlers, tooltips and stored settings are the
+// same.  Open / closed is remembered (ms_ws_set_open); Esc and the window's ✕ close it.
+(function () {
+  const btn = document.getElementById('ws-set-btn'), pan = document.getElementById('ws-set-panel');
+  if (!btn || !pan) return;
+  let open = (() => { try { return localStorage.getItem('ms_ws_set_open') === '1'; } catch (_) { return false; } })();
+  const apply = () => {
+    pan.hidden = !open;
+    btn.classList.toggle('active', open);
+    btn.setAttribute('aria-expanded', String(open));
+    btn.textContent = open ? 'Settings \u25B4' : 'Settings \u25BE';
+  };
+  const set = v => { open = v; try { localStorage.setItem('ms_ws_set_open', open ? '1' : '0'); } catch (_) {} apply(); };
+  btn.addEventListener('click', () => set(!open));
+  const x = document.getElementById('ws-set-x');
+  if (x) x.addEventListener('click', () => { set(false); btn.focus(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !open) return;
+    const t = e.target;
+    if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;     // Esc in a field is the field's
+    set(false);
+  });
+  apply();
 })();
 
 // ── Wind Rose toggle ──────────────────────────────────────────────────────────
@@ -3129,10 +3159,11 @@ const COND_CLASS_COLORS_DARK  = { N: '#e2e8f0', R: '#a78bfa', T: '#22d3ee', W: '
 const COND_CLASS_COLORS_LIGHT = { N: '#334155', R: '#7c3aed', T: '#0891b2', W: '#b45309', B: '#db2777', '?': '#64748b' };
 
 /**
- * Canvas size of the Windrose panel: 265 × 265 for the wind rose; in the
- * Cond view the panel widens to the width of the map controls bar above it
- * (left edge at the "N ILS corridor" counter).  Small width changes of the
- * bar (counter digits) are ignored so the chart does not jitter.
+ * Canvas size of the Windrose panel: 265 × 265 for the wind rose; in the chart
+ * views the panel has the width the map controls bar above it had while the bar
+ * held all the buttons (until 2026-12-29 the width was read from the bar): WR_FULL_W
+ * by the window's width, the steps at which that bar was tightened.  With the
+ * Approach History open the full-width chart stops right of it.
  */
 const WR_ROSE_SIZE = 265;
 const WR_CHART_MIN = 180;    // chart views: not lower than this on a low map
@@ -3141,6 +3172,9 @@ const WR_RO_MIN = 59, WR_RO_MIN_HALF = 76;   // chart views: the read-out's room
 const WR_REST = 12 + 25 + WR_RO_MIN;          // padding + border, one button row, read-out: the panel's least height above WR_CHART_MIN
 const WR_REST_HALF = 12 + 50 + WR_RO_MIN_HALF; // half width: two button rows
 const WR_CHART_FLOOR = 120;                   // the chart never lower than this (a very long read-out on a low map)
+const WR_FULL_W = [[1540, 1073], [1440, 978], [1320, 890], [0, 838]];   // window wider than → the chart's full width, px
+const WR_APH_GAP = 8;                         // between the Approach History and the full-width chart
+function wrFullWidth() { const vw = window.innerWidth || 1920; for (const [min, w] of WR_FULL_W) if (vw > min) return w; return WR_FULL_W[WR_FULL_W.length - 1][1]; }
 function sizeWindroseCanvas() {
   const canvas = document.getElementById('ws-windrose-canvas');
   if (!canvas) return;
@@ -3155,10 +3189,25 @@ function sizeWindroseCanvas() {
   // give the chart more height than the others.
   let w = WR_ROSE_SIZE;
   if (chart) {
-    const ctrl = document.querySelector('.ws-map-controls');
-    // panel = canvas + 2 × 5 px padding + 2 × 1 px border
-    if (ctrl && ctrl.offsetWidth) w = Math.max(WR_ROSE_SIZE, wrHalf ? Math.round((ctrl.offsetWidth - 12) / 2) : ctrl.offsetWidth - 12);
-    if (!(Math.abs(canvas.width - w) <= 12 && canvas.width > WR_ROSE_SIZE) && canvas.width !== w) canvas.width = w;
+    // The width is a rule of its own (from 2026-12-29).  Until then it was read from the map controls
+    // bar above the panel (bar − 12 px; half of that at half width); the bar is short now, so the
+    // widths it gave are kept as numbers (wrFullWidth).  Half width: half of it, as before.
+    const full = wrFullWidth(), half = Math.round(full / 2);
+    w = wrHalf ? half : full;
+    const panel = canvas.parentElement, box = panel && panel.offsetParent;
+    if (!wrHalf && box) {
+      // panel = canvas + 2 × 5 px padding + 2 × 1 px border, 8 px from the map's right edge
+      w = Math.min(w, box.clientWidth - 16 - 12);                  // not wider than the map
+      // with the Approach History open the full-width chart ends WR_APH_GAP right of it instead of
+      // lying over its right side; never narrower than the half-width chart (a very wide history —
+      // Hi mode — or a narrow window: the two then overlap as before)
+      const ah = document.getElementById('ws-aphist-panel');
+      if (ah && !ah.classList.contains('ws-aphist-hidden') && ah.offsetWidth)
+        w = Math.min(w, box.clientWidth - 8 - 12 - (ah.offsetLeft + ah.offsetWidth + WR_APH_GAP));
+      w = Math.max(half, w);
+    }
+    w = Math.max(WR_ROSE_SIZE, w);
+    if (canvas.width !== w) canvas.width = w;
   } else if (canvas.width !== w) canvas.width = w;
   if (ro)  { ro.style.maxWidth  = chart ? canvas.width + 'px' : ''; ro.style.minHeight = chart ? (wrHalf ? WR_RO_MIN_HALF : WR_RO_MIN) + 'px' : ''; }
   if (row) row.style.maxWidth = chart ? canvas.width + 'px' : '';
@@ -4110,7 +4159,19 @@ document.getElementById('ws-aphist-btn').addEventListener('click', () => {
   document.getElementById('ws-aphist-btn').classList.toggle('active', approachHistoryEnabled);
   document.getElementById('ws-aphist-panel').classList.toggle('ws-aphist-hidden', !approachHistoryEnabled);
   if (approachHistoryEnabled) fetchApproachHistory();
+  if (windroseEnabled) drawWindrose();       // the full-width chart ends right of the open history (from 2026-12-29)
 });
+// … and follows the history's width (its table filling, « / », Lo / Hi, the reports list)
+if (window.ResizeObserver) {
+  let aphW = -1, aphRaf = 0;
+  new ResizeObserver(() => {
+    const el = document.getElementById('ws-aphist-panel'), w = el ? el.offsetWidth : 0;
+    if (w === aphW) return;
+    aphW = w;
+    if (aphRaf) return;
+    aphRaf = requestAnimationFrame(() => { aphRaf = 0; if (windroseEnabled && wrIsChart() && !wrHalf) drawWindrose(); });
+  }).observe(document.getElementById('ws-aphist-panel'));
+}
 // Restore the panel on page load
 document.getElementById('ws-aphist-btn').classList.toggle('active', approachHistoryEnabled);
 document.getElementById('ws-aphist-panel').classList.toggle('ws-aphist-hidden', !approachHistoryEnabled);
