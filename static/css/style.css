@@ -1054,10 +1054,17 @@ main { position: fixed; top: var(--navbar-h); left: 0; right: 0;
    is watched, the others (and the traffic count) are in a window that opens under it, over the chart
    panel — the same buttons, grouped under a caption, with the bar's button rules.  A little see-through
    with a blur behind it, as the chart panel (a sibling of the bar for that, not a child).
-   The bar is now about 570 px whatever the window's width, so the four steps that
+   The bar is now about 550 px whatever the window's width, so the four steps that
    tightened it between 1600 and 1320 px are gone; one is left for a window under 1000 px (tighter,
-   the Wind button says HW / TW — the script's wsFwNarrow has the same width). */
+   the Wind button says HW / TW — the script's wsFwNarrow has the same width).
+   On a window over 1540 px the bar is exactly as wide as the half-width chart panel under it
+   (549 px = half of the chart's 1 073 px + 12, WR_FULL_W in windshear.js), so their left edges are
+   in line; the buttons share the 2 px that are over. */
 #ws-set-btn    { min-width: 80px; }
+.ws-map-controls { gap: 4px; }
+@media (min-width: 1541px) {
+  .ws-map-controls { width: 549px; box-sizing: border-box; justify-content: space-between; }
+}
 .ws-set-panel {
   position: absolute; top: 44px; right: 8px; z-index: 950;          /* level with the chart panel's top; over it and the bar */
   width: 304px; box-sizing: border-box;
