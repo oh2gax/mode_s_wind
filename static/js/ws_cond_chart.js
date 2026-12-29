@@ -77,6 +77,9 @@ const WsCondChart = (() => {
    * use at once give a bar of two colours and "RWY 15+22".
    * A single stretch with one runway between two stretches with the same two runways shows both.  A label stands where
    * the bar differs from what the last label said, as soon as there is room after that label.
+   * g.labelY: the labels' baseline (default: inside the plot, under the bar); g.maxX: where a label must end
+   * (default: the plot's right edge) — a label that would pass it is moved left, so that the newest runway
+   * is named too.
    * Returns the stretches [{t0, t1, dirs}] (tests, and nothing else).
    */
   function _rwyBand(ctx, items, g) {
@@ -115,7 +118,9 @@ const WsCondChart = (() => {
       }
     }
     const out = [];
-    ctx.save(); ctx.beginPath(); ctx.rect(L, T, PW, 20); ctx.clip();
+    const yL = g.labelY != null ? g.labelY : T + RWY_BAR + 10, maxX = g.maxX != null ? Math.min(g.maxX, L + PW) : L + PW;
+    const cTop = Math.min(T, yL - 10);
+    ctx.save(); ctx.beginPath(); ctx.rect(L, cTop, PW, T + 20 - cTop); ctx.clip();
     ctx.font = 'bold 9px "Courier New",monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     let lastLbl = -1e9, shown = null;                    // shown: what the last label said
     for (const k of ks) {
@@ -126,16 +131,17 @@ const WsCondChart = (() => {
       out.push({ t0: o.c0, t1: o.c1, dirs });
       // a label where the bar differs from what the last label said, as soon as there is room for it
       const key = dirs.join('+'), lx = Math.max(L, x0);
-      if (key !== shown && lx >= lastLbl) {
+      if (key !== shown) {
         const head = g.dep ? 'DEP ' : 'RWY ', parts = [[head, RWY_DIRC[dirs[0]] || CT.roseLabel]];
         dirs.forEach((dd, i) => { if (i) parts.push(['+', light ? '#334155' : '#e2e8f0']); parts.push([dd, RWY_DIRC[dd] || CT.roseLabel]); });
         const wAll = ctx.measureText(parts.map(q => q[0]).join('')).width;
-        if (lx + 2 + wAll <= L + PW) {
-          let x = lx + 2; const y = T + RWY_BAR + 10;
+        let x = Math.min(lx + 2, maxX - wAll);           // at the right end the label moves left to stay whole
+        if (x >= lastLbl && x >= L) {
+          const y = yL, xl = x;
           ctx.strokeStyle = light ? '#ffffff' : '#0f172a'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
           ctx.strokeText(parts.map(q => q[0]).join(''), x, y);
           for (const [t, c] of parts) { ctx.fillStyle = c; ctx.fillText(t, x, y); x += ctx.measureText(t).width; }
-          lastLbl = lx + wAll + 8; shown = key;
+          lastLbl = xl + wAll + 6; shown = key;
         }
       }
     }
@@ -297,9 +303,11 @@ const WsCondChart = (() => {
     ctx.textAlign = 'left';  ctx.fillStyle = CT.roseLabel;
     const TNAME = { aci: 'approach conditions', edr: 'turbulence (EDR)', ws: 'windshear' };
     const title = P.map(k => TNAME[k]).join(' + ');
-    ctx.fillText(title.charAt(0).toUpperCase() + title.slice(1), 5, 5);
+    // with the runway band (2026-12-29) the title stands 3 px higher: the band's labels have the row between it and the plot
+    const titleY = d.rwyBand !== false ? 2 : 5;
+    ctx.fillText(title.charAt(0).toUpperCase() + title.slice(1), 5, titleY);
     ctx.textAlign = 'right';
-    ctx.fillText(d.rangeLabel || wrRangeLabel(wrCondHours), W - 5 - (d.labelR || 0), 5);   // d.labelR: room kept at the top right (2026-11-01)
+    ctx.fillText(d.rangeLabel || wrRangeLabel(wrCondHours), W - 5 - (d.labelR || 0), titleY);   // d.labelR: room kept at the top right (2026-11-01)
 
     const pts = wrCondEntries
       .filter(e => e.ts * 1000 >= t0 && e.ts * 1000 <= nowMs)
@@ -372,11 +380,13 @@ const WsCondChart = (() => {
     if (withWs && wsSum) _drawOfficial(ctx, { L, PW, WT, WH, t0, nowMs, xOf, light, T, wxMet, wxRep, wrHistDots }, wsSum);
 
     // the runway in use along the top of the first part (from 2026-12-29): the landings' runway;
-    // a view with departures only (the page's Dep) shows theirs, marked DEP
+    // a view with departures only (the page's Dep) shows theirs, marked DEP.  The labels stand above the
+    // plot, between the title and the bar, so that they cover nothing in it (the SEV / MOD names of the
+    // turbulence lines at the right, a dot at the top) and end before the room kept at the top right
     if (d.rwyBand !== false) {
       const ldg = wrAphEntries.map(e => ({ ms: e.ts * 1000, dir: _rwyDir(e.runway || (e.shear && e.shear.rwy)) }));
       const dep = ldg.length ? [] : wrDepEntries.map(e => ({ ms: e.ts * 1000, dir: _rwyDir(e.runway || (e.shear && e.shear.rwy)) }));
-      wrHistDots.rwy = _rwyBand(ctx, ldg.length ? ldg : dep, { L, PW, T, t0, nowMs, xOf, CT, light, dep: !ldg.length });
+      wrHistDots.rwy = _rwyBand(ctx, ldg.length ? ldg : dep, { L, PW, T, t0, nowMs, xOf, CT, light, dep: !ldg.length, labelY: T - 3, maxX: W - 5 - (d.labelR || 0) });
     }
 
     // ── Readout ────────────────────────────────────────────────────────────────
