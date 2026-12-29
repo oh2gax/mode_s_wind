@@ -77,6 +77,7 @@ const WsCondChart = (() => {
    * use at once give a bar of two colours and "RWY 15+22".
    * A single stretch with one runway between two stretches with the same two runways shows both.  A label stands where
    * the bar differs from what the last label said, as soon as there is room after that label.
+   * g.barY: the bar's top (default: the plot's top edge, the bar inside the plot);
    * g.labelY: the labels' baseline (default: inside the plot, under the bar); g.maxX: where a label must end
    * (default: the plot's right edge) — a label that would pass it is moved left, so that the newest runway
    * is named too.
@@ -119,7 +120,8 @@ const WsCondChart = (() => {
     }
     const out = [];
     const yL = g.labelY != null ? g.labelY : T + RWY_BAR + 10, maxX = g.maxX != null ? Math.min(g.maxX, L + PW) : L + PW;
-    const cTop = Math.min(T, yL - 10);
+    const yB = g.barY != null ? g.barY : T;
+    const cTop = Math.min(T, yL - 10, yB);
     ctx.save(); ctx.beginPath(); ctx.rect(L, cTop, PW, T + 20 - cTop); ctx.clip();
     ctx.font = 'bold 9px "Courier New",monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     let lastLbl = -1e9, shown = null;                    // shown: what the last label said
@@ -127,7 +129,7 @@ const WsCondChart = (() => {
       const o = bins.get(k), dirs = D.get(k).slice().sort();
       if (!dirs.length) continue;
       const x0 = xOf(o.c0), x1 = xOf(o.c1), hh = RWY_BAR / dirs.length;
-      dirs.forEach((dd, i) => { ctx.fillStyle = RWY_DIRC[dd] || CT.roseLabel; ctx.fillRect(x0, T + i * hh, x1 - x0 + 0.5, hh); });
+      dirs.forEach((dd, i) => { ctx.fillStyle = RWY_DIRC[dd] || CT.roseLabel; ctx.fillRect(x0, yB + i * hh, x1 - x0 + 0.5, hh); });
       out.push({ t0: o.c0, t1: o.c1, dirs });
       // a label where the bar differs from what the last label said, as soon as there is room for it
       const key = dirs.join('+'), lx = Math.max(L, x0);
@@ -241,7 +243,9 @@ const WsCondChart = (() => {
     const nowMs = d.nowMs || Date.now();
     const spanMs = wrCondHours * 3_600_000;
     const t0 = nowMs - spanMs;
-    const L = 24, R = 8, T = 22, B = 18;          // plot margins
+    // plot margins.  With the runway band (2026-12-29) the top margin is 4 px more: the band's bar lies in it,
+    // on top of the plot, and its labels above the bar — nothing of the band is inside the plot
+    const L = 24, R = 8, T = d.rwyBand !== false ? 22 + RWY_BAR : 22, B = 18;
     const GAP = 6;                                // between the parts
     const PW = W - L - R;
     // heights: the shares of each combination (the ACI + WS and the three-part
@@ -380,13 +384,14 @@ const WsCondChart = (() => {
     if (withWs && wsSum) _drawOfficial(ctx, { L, PW, WT, WH, t0, nowMs, xOf, light, T, wxMet, wxRep, wrHistDots }, wsSum);
 
     // the runway in use along the top of the first part (from 2026-12-29): the landings' runway;
-    // a view with departures only (the page's Dep) shows theirs, marked DEP.  The labels stand above the
-    // plot, between the title and the bar, so that they cover nothing in it (the SEV / MOD names of the
-    // turbulence lines at the right, a dot at the top) and end before the room kept at the top right
+    // a view with departures only (the page's Dep) shows theirs, marked DEP.  The bar lies on top of the
+    // plot and the labels above it, under the title, so that the band covers nothing in the plot (the SEV
+    // name of the turbulence line stands right under the plot's top edge); the labels end before the room
+    // kept at the top right
     if (d.rwyBand !== false) {
       const ldg = wrAphEntries.map(e => ({ ms: e.ts * 1000, dir: _rwyDir(e.runway || (e.shear && e.shear.rwy)) }));
       const dep = ldg.length ? [] : wrDepEntries.map(e => ({ ms: e.ts * 1000, dir: _rwyDir(e.runway || (e.shear && e.shear.rwy)) }));
-      wrHistDots.rwy = _rwyBand(ctx, ldg.length ? ldg : dep, { L, PW, T, t0, nowMs, xOf, CT, light, dep: !ldg.length, labelY: T - 3, maxX: W - 5 - (d.labelR || 0) });
+      wrHistDots.rwy = _rwyBand(ctx, ldg.length ? ldg : dep, { L, PW, T, t0, nowMs, xOf, CT, light, dep: !ldg.length, barY: T - RWY_BAR, labelY: T - RWY_BAR - 3, maxX: W - 5 - (d.labelR || 0) });
     }
 
     // ── Readout ────────────────────────────────────────────────────────────────
