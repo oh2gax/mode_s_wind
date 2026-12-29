@@ -16,7 +16,7 @@ one line each, as things stand at the end of that day. The technical history is 
 - Windshear page: with the Approach History open, the full-width chart ends beside it instead of lying over its right side.
 - Windshear page, **Wind TW**: a value with its height at 1 000 / 2 000 / 3 000 ft wherever there is tailwind, and at the strongest piece of the final (marked *max*) — before, only the one strongest value. **Heights** now works in TW too.
 
-**Guides:** Sounding guide 3.19 (a day or a storm against the normal), Windshear guide 2.64 and Mobile guide 2.04 (the runway in use).
+**Guides:** Sounding guide 3.19 (a day or a storm against the normal), Windshear guide 2.65 (the runway in use, the Settings window, Wind TW) and Mobile guide 2.04 (the runway in use).
 
 ## v.28122026 — Climate view; one day at half width; a quiet night is no longer a fault; turbulence fix
 

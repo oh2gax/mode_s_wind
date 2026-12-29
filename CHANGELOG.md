@@ -8,7 +8,7 @@ This file keeps the technical detail of every change; `doc/whats_new.md` is its 
 
 ---
 
-## v.29122026 — 2026-12-29 (Sounding page, Climate: a day or a span of days picked on the year panel and drawn against the normal; Windshear page and the phone app: the runway in use along the top of every chart; Windshear page: a short map bar with a Settings window, More → Heights, the full-width chart ends beside the open Approach History, Wind TW shows values at the three heights and Heights works in it; the Sounding guide 3.19, the Windshear guide 2.64, the Mobile guide 2.04)
+## v.29122026 — 2026-12-29 (Sounding page, Climate: a day or a span of days picked on the year panel and drawn against the normal; Windshear page and the phone app: the runway in use along the top of every chart; Windshear page: a short map bar with a Settings window, More → Heights, the full-width chart ends beside the open Approach History, Wind TW shows values at the three heights and Heights works in it; the Sounding guide 3.19, the Windshear guide 2.65, the Mobile guide 2.04)
 
 ### Climate: a day or a storm against the normal (`web/api/climate.py`, `web/app.py`, `static/js/sndclim.js`, `static/js/sounding.js`, `web/templates/sounding.html`)
 
@@ -58,6 +58,7 @@ With **Wind TW** the map coloured every piece of a final with more than 5 kt of 
 
 ### Documentation
 
+- **Windshear guide 2.65** (39 pages), in the evening after the page changes had been tried: a new paragraph *The map bar and the Settings window* with a figure (the bar and the open window, dark theme, the test server replaying 27 Dec 2026); *More heights* is now *Heights* (the button's new name and place, and that it works in Wind TW); Wind TW with its values at the three heights and the strongest piece marked `max`; the full-width chart ending beside the open Approach History; the Vec and Hover paragraphs say where the buttons are now, and the quick reference has the Heights name and the TW values; the Wind button's short texts from 1 000 px. The older figures keep the long bar, which the new paragraph says.
 - **Windshear guide 2.64** (38 pages; 2.62 and 2.63 earlier in the day, with the band still inside the plot): the paragraph *The runway in use along the top of every chart* and a figure (the EDR view over a day with two changes and a time of two runways; 27 Dec 2026 replayed on a test server). **Mobile guide 2.04** (78 pages): the paragraph *The runway in use* in the EDR · WS · ACI · ST section. `doc/guides.md` (versions), `doc/tech/windshear.md`, `doc/tech/mobile.md`.
 - **Sounding guide 3.19** (`doc/Sounding_Page_User_Guide.pdf`, 64 pages): new Section 10.1 *A day or a storm against the normal* — what a click and a drag do, the line above the panels and the rank, the marks in each panel, the row of cells, the keys and buttons, the jump to the time–height section, small numbers; two figures drawn on a test server from the station's database of 28 Dec 2026 (27 December against the normal in turbulence; 22–27 December in windshear reports). `doc/guides.md` (version, 64 pages, the Wind Map opens at page 50), `doc/tech/sounding.md` (*A day or a span of days against the normal*), `doc/tech/api.md` (`d0`, `d1`, `sel`).
 
