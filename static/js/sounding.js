@@ -16,7 +16,7 @@ const ANA_NAMES = ['Off', 'Levels', 'Stability', 'Turbulence', 'Advection', 'Ful
 const MODE_NOTES = {
   th:     'Time–height: the hourly area profiles side by side.',
   cal:    'Calendar: one row per day, one column per hour.',
-  clim:   'Climate: what is normal here — one measure by day, hour of the day, month, runway and surface wind.',
+  clim:   'Climate: what is normal here — one measure by day, hour of the day, month, runway and surface wind. Click a day of the year, or drag over several, to set them against the normal.',
   verif:  'Sonde check: the Mode-S area profile compared with the radiosonde — at launch (±1 h) and hour by hour as the sounding ages.',
   mast:   'Mast: the Kivenlahti mast (FMI open data) against the Mode S boundary layer, MEPS and the sounding.',
   meps:   'MEPS check: the Mode-S area profile compared with the MEPS weather model every hour, by pressure level, and the distance effect at the soundings.',
@@ -821,6 +821,16 @@ SndCal.init({
     const field = { inv: 'blt', llj: 'blw', wind: 'wind', ws: 'bld', edr: 'turb', ac: 'cov' }[q];
     setMode('th');
     TimeHeight.show({ end: date, hours: 24, field });
+  },
+});
+
+// ── Climate (sndclim.js): the chosen day or days open in the Time–height section
+// (from 2026-12-29), in the field that goes with the measure
+SndClim.init({
+  openDay(date, hours, m) {
+    const field = { edr: 'turb', ws: 'bld', llj: 'blw', inv: 'blt', sfc: 'wind', gust: 'wind' }[m];
+    setMode('th');
+    TimeHeight.show({ end: date, hours, field });
   },
 });
 

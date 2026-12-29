@@ -734,14 +734,22 @@ def create_app(
         day, by hour of the day, by month, by landing runway and by the surface
         wind of the METAR.  Measures: edr, aci, ws, ga, land, rwyuse, llj, inv,
         sfc, gust, and jam (the GNSS-degraded share: Full view only — a plain 404
-        for everyone else)."""
+        for everyone else).  With &d0=YYYY-MM-DD[&d1=YYYY-MM-DD] (from 2026-12-29)
+        the answer also carries "sel": the same numbers for those UTC days only
+        and their METAR winds — a day or a span of days drawn against the normal."""
         from web.api import climate
         m = request.args.get("m", "edr")
         if m in climate.GNSS_MEASURES and not _gnss_ok():
             abort(404)
         try:
-            return _gzip_json(climate.climate(get_db(), m, request.args.get("days", 365, type=int),
-                                              getattr(cfg, "WINDSHEAR_AIRPORT_ICAO", "EFHK")))
+            days = request.args.get("days", 365, type=int)
+            station = getattr(cfg, "WINDSHEAR_AIRPORT_ICAO", "EFHK")
+            out = climate.climate(get_db(), m, days, station)
+            d0 = request.args.get("d0", "")
+            if d0:
+                out = dict(out)                         # the kept answer is not touched
+                out["sel"] = climate.selection(get_db(), m, days, d0, request.args.get("d1", ""), station)
+            return _gzip_json(out)
         except Exception:                              # noqa: BLE001
             log.exception("climate")
             return jsonify({"m": m, "n": 0, "day": [], "hod": [], "mon": [], "rwy": None, "wind": None})

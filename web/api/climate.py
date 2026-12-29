@@ -24,6 +24,12 @@ Nothing is written.  The landings and METARs are read once and then only the
 new rows (by id), the landings again in full once a day, because a stored
 record can be recomputed; an answer is kept for CACHE_SEC.
 
+A day or a span of days against the normal (from 2026-12-29): selection() gives
+the same numbers for the chosen UTC days only — in all, by hour of the day, by
+month and by runway — and the surface winds of those days, so that the page
+can draw them over the long period ("how unusual was this day, this storm?").
+It is worked out for each request from the rows in memory; not kept.
+
 Measures (kind):
   edr     q   turbulence of a landing (EDR, the flight's pooled value; research)
   aci     q   approach-conditions index of a landing (0–10)
@@ -40,6 +46,7 @@ Measures (kind):
 from __future__ import annotations
 
 import bisect
+import calendar
 import json
 import logging
 import threading
@@ -58,6 +65,8 @@ METAR_MAX_AGE = 3600          # a landing takes the last METAR at most this old
 WIND_EDGES = (1, 5, 10, 15, 20, 25)      # kt: rings 1–4, 5–9, 10–14, 15–19, 20–24, 25+; below 1 kt or variable = calm
 WIND_SECTORS = 12             # 30° each, the first centred on north
 MIN_N = {"q": 5, "e": 20, "h": 10}       # a cell or bar with fewer samples is drawn faint
+SEL_MAX_DAYS = 366            # the longest span of days that can be picked
+SEL_PTS_MAX = 1500            # at most this many METAR winds of the span are sent (thinned evenly)
 
 MEASURES = {
     #         label                               kind   unit  digits  source
@@ -221,6 +230,79 @@ def measures(gnss: bool) -> list:
             if gnss or k not in GNSS_MEASURES]
 
 
+def _samples(db, m: str, t0: float, t1, station: str, now: float) -> tuple:
+    """The samples of measure `m` with t0 <= ts (< t1 when given): (ts, value, runway or None,
+    wind bin or None), and for the runway in use the runways by their number of landings."""
+    label, kind, unit, nd, src = MEASURES[m]
+    hi = float("inf") if t1 is None else t1
+    S: list = []
+    cats: list = []
+    if src == "f":
+        mt = _load_metars(db, station)
+        for ts, rwy, aci, ws, edr, pk, ga in _load_flights(db, now):
+            if ts < t0 or ts >= hi:
+                continue
+            if kind == "q":
+                v = edr if m == "edr" else aci
+            elif m == "ws":
+                v = ws
+            elif m == "ga":
+                v = ga
+            else:
+                v = 1
+            if v is None:
+                continue
+            S.append((ts, v, rwy, _metar_at(mt, ts)))
+        if kind == "cat":
+            n_r = defaultdict(int)
+            for x in S:
+                n_r[x[2]] += 1
+            cats = sorted((r for r in n_r if r), key=lambda r: -n_r[r])
+    elif src == "m":
+        mt = _load_metars(db, station)
+        i0 = bisect.bisect_left(mt["ts"], t0)
+        i1 = len(mt["ts"]) if t1 is None else bisect.bisect_left(mt["ts"], t1)
+        for i in range(i0, i1):
+            sp, g = mt["spd"][i], mt["gst"][i]
+            S.append((mt["ts"][i], sp if m == "sfc" else max(sp, g), None, _wind_bin(mt["dir"][i], sp)))
+    elif src == "b":
+        mt = _load_metars(db, station)
+        k = 1 if m == "llj" else 2
+        for r in _load_bl(db):
+            if t0 <= r[0] < hi and r[k] is not None:
+                S.append((r[0], r[k], None, _metar_at(mt, r[0] + 1800)))
+    else:
+        for ts, tot, deg in _load_gps(db):
+            if t0 <= ts < hi:
+                S.append((ts, (tot, deg), None, None))
+    return S, cats
+
+
+def _agg(kind: str, nd: int, cats: list, vals: list) -> list:
+    """The numbers of one group, by kind."""
+    rd = (lambda x: None if x is None else (int(round(x)) if nd == 0 else round(x, nd)))
+    n = len(vals)
+    if kind == "q":
+        v = sorted(vals)
+        return [rd(_q(v, .10)), rd(_q(v, .25)), rd(_q(v, .50)), rd(_q(v, .75)), rd(_q(v, .90)), rd(v[-1]), n]
+    if kind == "e":
+        k = sum(vals)
+        return [round(100.0 * k / n, 2), k, n]
+    if kind == "c":
+        return [n]
+    if kind == "cat":
+        c = defaultdict(int)
+        for r in vals:
+            c[r] += 1
+        sh = [round(100.0 * c.get(r, 0) / n, 1) for r in cats]
+        return [max(range(len(cats)), key=sh.__getitem__) if cats else None, sh, n]
+    if kind == "h":
+        w = sorted(x for x in vals if x > 0)
+        return [round(100.0 * len(w) / n, 1), len(w), n, rd(_q(w, .5)), rd(w[-1]) if w else None]
+    tot = sum(x[0] for x in vals)                       # "s": a share from counts
+    return [round(100.0 * sum(x[1] for x in vals) / tot, 1) if tot else None, n, tot]
+
+
 def climate(db, m: str, days: int, station: str, now: float | None = None) -> dict:
     """The five views of measure `m` over the last `days` days (0 = everything stored)."""
     now = time.time() if now is None else now
@@ -235,79 +317,18 @@ def climate(db, m: str, days: int, station: str, now: float | None = None) -> di
     label, kind, unit, nd, src = MEASURES[m]
     t_end = (int(now // 86400) + 1) * 86400
     t0 = t_end - days * 86400 if days else 0
-    rd = (lambda x: None if x is None else (int(round(x)) if nd == 0 else round(x, nd)))
     out = {"m": m, "label": label, "kind": kind, "unit": unit, "digits": nd, "days_asked": days,
            "generated": int(now), "min_n": MIN_N.get(kind, 1),
            "wind_edges": list(WIND_EDGES), "wind_sectors": WIND_SECTORS}
 
-    # samples: (ts, value, runway or None, wind bin or None)
-    S: list = []
-    cats: list = []
-    if src == "f":
-        mt = _load_metars(db, station)
-        fl = [f for f in _load_flights(db, now) if f[0] >= t0]
-        for ts, rwy, aci, ws, edr, pk, ga in fl:
-            if kind == "q":
-                v = edr if m == "edr" else aci
-            elif m == "ws":
-                v = ws
-            elif m == "ga":
-                v = ga
-            else:
-                v = 1
-            if v is None:
-                continue
-            S.append((ts, v, rwy, _metar_at(mt, ts)))
-        if kind == "cat":
-            n_r = defaultdict(int)
-            for s in S:
-                n_r[s[2]] += 1
-            cats = sorted((r for r in n_r if r), key=lambda r: -n_r[r])
-    elif src == "m":
-        mt = _load_metars(db, station)
-        i0 = bisect.bisect_left(mt["ts"], t0)
-        for i in range(i0, len(mt["ts"])):
-            sp, g = mt["spd"][i], mt["gst"][i]
-            S.append((mt["ts"][i], sp if m == "sfc" else max(sp, g), None, _wind_bin(mt["dir"][i], sp)))
-    elif src == "b":
-        mt = _load_metars(db, station)
-        k = 1 if m == "llj" else 2
-        for r in _load_bl(db):
-            if r[0] >= t0 and r[k] is not None:
-                S.append((r[0], r[k], None, _metar_at(mt, r[0] + 1800)))
-    else:
-        for ts, tot, deg in _load_gps(db):
-            if ts >= t0:
-                S.append((ts, (tot, deg), None, None))
+    S, cats = _samples(db, m, t0, None, station, now)
     out["n"] = len(S)
     if not S:
         out.update(day=[], hod=[], mon=[], rwy=None, wind=None, cats=cats)
         return out
     out["from"], out["to"] = int(min(s[0] for s in S)), int(max(s[0] for s in S))
 
-    def agg(vals: list) -> list:
-        """The numbers of one group, by kind."""
-        n = len(vals)
-        if kind == "q":
-            v = sorted(vals)
-            return [rd(_q(v, .10)), rd(_q(v, .25)), rd(_q(v, .50)), rd(_q(v, .75)), rd(_q(v, .90)), rd(v[-1]), n]
-        if kind == "e":
-            k = sum(vals)
-            return [round(100.0 * k / n, 2), k, n]
-        if kind == "c":
-            return [n]
-        if kind == "cat":
-            c = defaultdict(int)
-            for r in vals:
-                c[r] += 1
-            sh = [round(100.0 * c.get(r, 0) / n, 1) for r in cats]
-            return [max(range(len(cats)), key=sh.__getitem__) if cats else None, sh, n]
-        if kind == "h":
-            w = sorted(x for x in vals if x > 0)
-            return [round(100.0 * len(w) / n, 1), len(w), n, rd(_q(w, .5)), rd(w[-1]) if w else None]
-        tot = sum(x[0] for x in vals)                   # "s": a share from counts
-        return [round(100.0 * sum(x[1] for x in vals) / tot, 1) if tot else None, n, tot]
-
+    agg = (lambda vals: _agg(kind, nd, cats, vals))
     val = (lambda s: s[2]) if kind == "cat" else (lambda s: s[1])
     D, H, M, R, W = defaultdict(list), defaultdict(list), defaultdict(list), defaultdict(list), defaultdict(list)
     for s in S:
@@ -349,3 +370,60 @@ def climate(db, m: str, days: int, station: str, now: float | None = None) -> di
             _ans.pop(k, None)
         _ans[key] = out
     return out
+
+
+def _day_ts(x):
+    """'YYYY-MM-DD' → the epoch second of 00 UTC of that day, else None."""
+    try:
+        y, mo, d = (int(v) for v in str(x).strip().split("-"))
+        if not (1970 <= y <= 2200):
+            return None
+        return calendar.timegm((y, mo, d, 0, 0, 0))
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
+def selection(db, m: str, days: int, d0, d1, station: str, now: float | None = None):
+    """The UTC days d0 … d1 ('YYYY-MM-DD', d1 empty = one day) of measure `m`, in the shape of
+    climate(): the numbers in all, by hour of the day, by month and by runway, and the METAR winds
+    of those days ("pts": [direction or −1, speed kt]).  None when the days cannot be read."""
+    now = time.time() if now is None else now
+    a = _day_ts(d0)
+    b = _day_ts(d1) if d1 not in (None, "") else a
+    if a is None or b is None:
+        return None
+    if b < a:
+        a, b = b, a
+    b = min(b, a + (SEL_MAX_DAYS - 1) * 86400)
+    main = climate(db, m, days, station, now)           # the runway order of the long period (kept for CACHE_SEC)
+    m = main["m"]
+    label, kind, unit, nd, src = MEASURES[m]
+    cats = main.get("cats") or []
+    S, _ = _samples(db, m, a, b + 86400, station, now)
+    sel = {"d0": a, "d1": b, "span": (b - a) // 86400 + 1, "n": len(S)}
+    mt = _load_metars(db, station)
+    i0, i1 = bisect.bisect_left(mt["ts"], a), bisect.bisect_left(mt["ts"], b + 86400)
+    step = max(1, -(-(i1 - i0) // SEL_PTS_MAX))
+    sel["pts"] = [[mt["dir"][i], mt["spd"][i]] for i in range(i0, i1, step)]
+    sel["pts_n"] = i1 - i0
+    if not S:
+        sel.update(ndays=0, all=None, hod=[], mon=[], rwy=None)
+        return sel
+    agg = (lambda vals: _agg(kind, nd, cats, vals))
+    val = (lambda x: x[2]) if kind == "cat" else (lambda x: x[1])
+    D, H, M, R = set(), defaultdict(list), defaultdict(list), defaultdict(list)
+    for x in S:
+        day = int(x[0] // 86400) * 86400
+        v = val(x)
+        D.add(day)
+        H[int(x[0] % 86400 // 3600)].append(v)
+        M[_ym(day)].append(v)
+        if src == "f" and x[2]:
+            R[x[2]].append(v)
+    sel["ndays"] = len(D)
+    sel["all"] = agg([val(x) for x in S])
+    sel["hod"] = [[h] + agg(H[h]) + ([round(len(H[h]) / len(D), 2)] if kind == "c" else []) for h in sorted(H)]
+    sel["mon"] = [[k] + agg(M[k]) for k in sorted(M)]
+    sel["rwy"] = ([[r] + agg(R[r]) + [round(100.0 * len(R[r]) / len(S), 1)]
+                   for r in sorted(R, key=lambda r: -len(R[r]))] if src == "f" else None)
+    return sel

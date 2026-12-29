@@ -80,10 +80,10 @@ How to read the Skew-T diagram of the **Live Map** (the *Atmosphere Profile* pan
 
 ## The Sounding and Wind Map pages
 file: Sounding_Page_User_Guide.pdf
-version: 3.18
-date: 2026-12-28
-pages: 62
-open: sounding, windmap@48
+version: 3.19
+date: 2026-12-29
+pages: 64
+open: sounding, windmap@50
 
 All views of the **Sounding page** and the **Wind Map** page, with the physics behind them and worked examples from a cold front and a strong high in October 2026.
 
@@ -95,6 +95,7 @@ All views of the **Sounding page** and the **Wind Map** page, with the physics b
 - **New in 3.12**: the **hodograph** beside the level table; in the Time–height section the fields *wind direction*, *wind turning with height*, *Mode S − MEPS*, *data coverage* and *boundary-layer turbulence*, the **isentropes**, the METAR cloud base, the **MEPS forecast** to the right of now, the **average day** and the runway / weather / GNSS strips; and the **Calendar** view — weeks at a glance, one row per day
 - **Mast** (new in 3.11): the Kivenlahti mast's 10-minute temperatures and winds of the lowest 300 m against the aircraft, MEPS and the sonde — tiles, profile, time series and comparison — and the mast in the time–height section and on the Skew-T, with the night inversion of 3–4 November 2026
 - **Calendar** — every hour of the last weeks coloured by one quantity — and **Climate** (new in 3.18): what is normal at the station. Turbulence, approach conditions, windshear reports, go-arounds, landings, runway in use, low-level jet, surface inversion and wind as a year at a glance, by hour of the day, by month, by runway and by surface wind
+- **New in 3.19**: a day picked by a click, or a span of days by a drag, drawn against the normal — its marks in every panel, its wind reports on the wind diagram, its numbers and the day's rank
 - The **Wind Map** (Section 11): cells and averaging, ΔT, isotachs and streamlines, jet stream, height contours and geostrophic wind, the MEPS model at the level, cross-section, compare modes (also Mode S − MEPS) and the time slider
 
 ## Windshear detection and the Windshear page
