@@ -12,6 +12,7 @@ one line each, as things stand at the end of that day. The technical history is 
 
 **Changed**
 - MLAT tab and the phone app: the receivers table says *steady* for such a clock and *level held 15 min without a reference* while it is carried; the framed line under the table says the same, in minutes and hours.
+- MLAT tab and the phone app: a **clock status line** at the top of the position fixes window, always there, with a coloured dot — *Clock: set by 7 aircraft* (green), *Clock: level held 15 min · quiet sky* or *· no usable positions (9 aircraft heard)* (teal), *Clock: carried 45 s* (amber), *No clock: no positions with RX-02* (red). The map itself shows nothing new.
 - MLAT Charts: a new chart of **the steady clock's level against GPS time** — a flat band while the clock keeps GPS rate. The clock bars show the carried share in two (*carried, up to 3 min* and *level held*), with the **longest hold** of each step under them; the day table has *Level held* and *Longest hold*. These begin with this version: earlier days have no values.
 
 ## v.29122026 — Climate: a day or a storm against the normal; the runway in use on every Windshear chart; a short map bar with a Settings window; more values in Wind TW

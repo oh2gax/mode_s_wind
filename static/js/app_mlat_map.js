@@ -688,6 +688,7 @@
   }
   function renderFixes() {
     const d = state, tile = (v, l) => `<div class="am-tile"><b>${v}</b><span>${l}</span></div>`;
+    showClk(d && d.on && !d.replay ? clockStatus(d) : null);       // the clock in one line, over the tiles (from 2026-12-30)
     if (!d || !d.on) { ['aml-fx-tiles', 'aml-fx-bands', 'aml-fx-rx'].forEach(id => { $(id).innerHTML = ''; }); $('aml-fx-note').textContent = ''; return; }
     const live = liveRows().map(r => r[1]);
     if (d.replay) {
@@ -801,6 +802,41 @@
     else if (!rf.good) why = `none of the ${rf.heard} aircraft ${nm} hears sends a usable position, so its clock cannot be set. This is GNSS interference in the area, not a fault — the fixes return by themselves.`;
     else why = `only ${rf.good} of the ${rf.heard} aircraft ${nm} hears send${rf.good === 1 ? 's' : ''} a usable position — too little to set its clock. This is GNSS interference in the area, not a fault — the fixes return by themselves.`;
     return { cls: 'stop', title, html: `<b>No position fixes ${srv && fa != null && fa >= 20 ? 'for ' + (fa < 90 ? Math.round(fa) + ' s' : Math.round(fa / 60) + ' min') : 'at the moment'}:</b> ${why}` };
+  }
+  // ── the clock in one line (from 2026-12-30) ─────────────────────────────
+  // Always at the top of the window, so that its change is what one notices: what the clock of the receiver without
+  // GPS time rests on right now.  { cls, text, title } — cls ok (set by aircraft, green), held (the level of a steady
+  // clock is held, teal — the colour of that share in the Charts), carry (carried along its curve, amber), none (no
+  // clock: no positions with that receiver, red), wait (no line yet, grey).  While it is held or lost the cause is
+  // said in words: a quiet sky (fewer than three aircraft heard together with the time reference), or aircraft
+  // that send no usable position (GNSS interference).
+  function clockStatus(d) {
+    if (!d || !d.on) return null;
+    const rx = (d.receivers || []).find(r => !r.gps && !r.rec_only && r.site);
+    if (!rx) return null;
+    const nm = esc(String(rx.id).replace(/^MODES-/, '')), ck = rx.clock, rf = d.refs;
+    const ref = (d.receivers || []).find(r => r.gps), rn = ref ? esc(String(ref.id).replace(/^MODES-/, '')) : 'the time reference';
+    const heard = rf ? `In the last ${rf.sec} seconds ${rf.heard} aircraft were heard by ${nm} and ${rn} together; ${rf.pos} of them broadcast a position, ${rf.good} one that can set the clock. ` : '';
+    const cause = !rf || rf.heard < 3 ? 'quiet sky' + (rf && rf.heard ? ` (${rf.heard} aircraft heard)` : '')
+      : !rf.good ? `no usable positions (${rf.heard} aircraft heard)` : `only ${rf.good} of the ${rf.heard} aircraft usable`;
+    if (ck && ck.hold != null && ck.hold >= 20 && (ck.age == null || ck.age > 15)) {
+      if (ck.steady) return { cls: 'held', text: `<b>Clock:</b> level held ${clkDur(ck.hold)} · ${cause}`,
+        title: heard + `${nm}’s clock runs on an external reference and has proven steady, so its level is held and the positions go on (for at most ${clkDur(ck.hold_max)}).` };
+      return { cls: 'carry', text: `<b>Clock:</b> carried ${ck.hold} s · ${cause}`,
+        title: heard + `${nm}’s clock is carried on along the curve of its last ten minutes, for at most ${ck.hold_max} s; the positions of this time have a wider error.` };
+    }
+    const m = clockMsg(d);
+    if (m && m.cls === 'stop') return { cls: 'none', text: `<b>No clock:</b> no positions with ${nm} · ${cause}`,
+      title: heard + `Without reference aircraft ${nm}’s clock cannot be set, and a position needs all three receivers. The positions return by themselves.` };
+    if (!ck || ck.age == null) return { cls: 'wait', text: '<b>Clock:</b> no line yet', title: heard + `${nm}’s clock has not been set since the start.` };
+    return { cls: 'ok', text: `<b>Clock:</b> set by ${ck.ac} aircraft`,
+      title: heard + `${nm}’s clock is set by the replies of ${ck.ac} other aircraft with a good position` + (ck.steady ? '; it has proven steady, so its level will be held when no aircraft can set it.' : '.') };
+  }
+  function showClk(c) {
+    const el = $('aml-fx-clk');
+    if (!el) return;
+    if (!c || RP.on) { el.hidden = true; return; }
+    el.className = 'aml-fxclk ' + c.cls; el.innerHTML = `<i></i><span>${c.text}</span>`; el.title = c.title || ''; el.hidden = false;
   }
   function showMsg(m) {
     const el = $('aml-clkmsg');

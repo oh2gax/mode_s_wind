@@ -51,6 +51,20 @@ For a counter receiver whose clock has **proven** steady, the level is held; not
 - `t_steadycharts.js` (browser; `/api/mlat/fixstats` answered with what the changed engine itself made of the replayed night; 12 of 12): the four parts add up to 100 % in each of 96 steps; the held share and the longest hold (89.2 min) are the engine's numbers; the level has a value in each of the 83 ten-minute steps from 17:20 UTC and none before, within −25 … +60 ns of its median, the samples within −33 … +85 ns; the texts; the day table (30 Dec: 38.1 %, 89 min); records without the new numbers draw as before with dashes; the phone app draws the same panels.
 - `t_steadyui.js` (browser, the engine's state made up, the page code real; 13 of 13): the table and the framed line for a fitted line, a steady line, the level held for 15 minutes, 3 hours and under a shorter limit, and for a clock that is not steady, on the Statistics page and in the phone app.
 
+### The clock in one line (`static/js/mlat_map.js`, `static/js/app_mlat_map.js`, `web/templates/stats.html`, `web/templates/app.html`, `static/css/app.css`)
+
+Whether the level is being held could be read only lower down in the Position fixes window (the receivers table and the framed line under it). Now a status line stands at the top of the window, above the four tiles, and is always there, so that its change is what one notices; the map itself gets no mark.
+- `clockStatus(d)` (both scripts) from the same `/api/mlat/fixes` answer — the counter receiver's `clock` (`age`, `ac`, `hold`, `hold_max`, `steady`) and `refs` (`heard`, `good`); no change in the engine or the API. A dot and one line:
+  - green — *Clock: set by 7 aircraft* (a fitted line);
+  - teal — *Clock: level held 15 min · …* (a steady clock on its level for 20 s or more with no line for 15 s; the teal of the *level held* share in the Charts);
+  - amber — *Clock: carried 45 s · …* (a clock that is not steady, on its hold-over curve);
+  - red — *No clock: no positions with RX-02 · …* (when the framed line says *No position fixes*);
+  - grey — *Clock: no line yet* (after a start).
+- The cause, in words, after the dot in the last three: *quiet sky* (fewer than three aircraft heard together with the time reference; with the count when any), *no usable positions (9 aircraft heard)* (none can set the clock — GNSS interference), or *only 1 of the 9 aircraft usable*. The tooltip gives the counts of the last minute and what the state means (for the held level its limit).
+- Statistics page: `#mlm-clk` under the window's title; hidden in the replay and in the Charts view, as the framed line. Phone app: `#aml-fx-clk` at the top of the *Fixes* panel of the MLAT view (the line over the replay bar stays).
+- The receivers table and the framed line are unchanged.
+- `t_steadyui.js` now 21 of 21: the status line for a fitted line (green, above the tiles), the level held with a quiet sky, with nine aircraft and none usable, with one of nine usable, no clock (red, with the framed *No position fixes for 3 min*), a carried clock (amber), and the app's line for the held and the carried clock; dark and light theme looked at in screenshots.
+
 The user guides (Statistics, Mobile) and the MLAT study log are not changed yet: they follow with the before / after comparison after a few more nights.
 
 ---

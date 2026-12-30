@@ -157,6 +157,13 @@
     .mlm-gridleg { margin-top: 3px; }
     /* Replay bar (from 2026-11-20) */
     .mlm-legend { bottom: 48px !important; }
+    .mlm-clk { display: flex; align-items: center; gap: 7px; padding: 8px 10px 0; font-size: 12.5px; line-height: 1.3; color: var(--text-1); }
+    .mlm-clk i { width: 9px; height: 9px; border-radius: 50%; flex: none; background: #64748b; }
+    .mlm-clk.ok i { background: #22c55e; }
+    .mlm-clk.held i { background: #14b8a6; }
+    .mlm-clk.carry i { background: #f59e0b; }
+    .mlm-clk.none i { background: #ef4444; }
+    .mlm-clk b { font-weight: 600; }
     .mlm-msg { margin: 8px 10px 10px; padding: 6px 10px; border-radius: 6px; font-size: 12.5px; line-height: 1.4; background: rgba(15, 23, 42, .94); color: #e2e8f0; border: 1px solid #f59e0b; }
     .mlm-msg.hold { border-color: var(--border, #475569); }
     .mlm-msg b { color: #fbbf24; }
@@ -275,6 +282,9 @@
     <div class="mlm-side">
       <div class="mst-panel">
         <div class="gps-panel-hdr"><span class="gps-panel-title">Own MLAT · position fixes</span></div>
+        <!-- From 2026-12-30: the clock of the receiver without GPS time in one line, always there — set by aircraft,
+             its level held (a steady clock), carried, or none; with the cause in words (mlat_map.js clockStatus) -->
+        <div class="mlm-clk" id="mlm-clk" role="status" style="display:none"></div>
         <div class="mlm-tiles" id="mlm-tiles"></div>
         <div id="mlm-liveonly">
         <div class="mst-mlat-sub">Against the aircraft's own ADS-B position (last 10 min)</div>
