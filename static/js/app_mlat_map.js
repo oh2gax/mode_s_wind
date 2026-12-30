@@ -719,7 +719,7 @@
       else if (r.clock.steady && r.clock.hold != null && (r.clock.age == null || r.clock.age > 15)) s = `level held ${clkDur(r.clock.hold)} without a reference · ±${r.clock.hold_sig} ns · steady`;   // from 2026-12-30
       else if (r.clock.hold != null && (r.clock.age == null || r.clock.age > 15)) s = `<span class="w">carried ${r.clock.hold} s without a reference · ±${r.clock.hold_sig} ns</span>`;
       else s = `line from ${r.clock.n} replies of ${r.clock.ac} aircraft` + (r.clock.ac === 1 && !r.clock.weak ? ' (one reference)' : '')
-        + ` · ±${r.clock.sig} ns · drift ${(r.clock.drift / 1000).toFixed(3)} ppm` + (r.clock.steady ? ' · steady' : '')
+        + ` · ±${r.clock.sig} ns · drift ${(r.clock.drift / 1000).toFixed(3)} ppm` + (r.clock.steady ? ' · steady' : '') + (r.clock.steady && r.clock.steady.q ? ' · <span class="w">level in question</span>' : '')
         + (r.clock.weak ? ' · <span class="w">too weak for a fix</span>' : '')
         + (r.clock.age > 30 ? ` · <span class="w">no reference for ${Math.round(r.clock.age)} s</span>` : '');
       return `<tr><td>${esc(String(r.id).replace(/^MODES-/, ''))}</td><td>${r.gps ? 'GPS' : 'counter'}</td><td class="aml-wrap">${s}</td></tr>`;
@@ -829,7 +829,18 @@
     if (m && m.cls === 'stop') return { cls: 'none', text: `<b>No clock:</b> no positions with ${nm} · ${cause}`,
       title: heard + `Without reference aircraft ${nm}’s clock cannot be set, and a position needs all three receivers. The positions return by themselves.` };
     if (!ck || ck.age == null) return { cls: 'wait', text: '<b>Clock:</b> no line yet', title: heard + `${nm}’s clock has not been set since the start.` };
-    return { cls: 'ok', text: `<b>Clock:</b> set by ${ck.ac} aircraft`,
+    // from the evening of 2026-12-30: two states in which the line is there but not all is well (amber) —
+    //  - the references disagree with the level of a steady clock (several aircraft off it alike, nobody on it): the
+    //    level is in question and not used until one agrees again;
+    //  - some replies of the last seconds got no fix because the line for them was too weak (with only two reference
+    //    aircraft each one's own line rests on the other alone) — the receivers table says "too weak" only for the
+    //    line fitted last, so it comes and goes there
+    const set = `set by ${ck.ac} aircraft`;
+    if (ck.steady && ck.steady.q) return { cls: 'carry', text: `<b>Clock:</b> ${set} · held level in question`,
+      title: heard + `${ck.steady.q.n} aircraft are off ${nm}’s held level by about ${ck.steady.q.off} ns, alike, and none is on it. Most often these are aircraft at the edge of its reception, whose replies arrive late; the level is not used until one agrees again. Only if this lasts ${Math.round(ck.steady.q.max / 60)} minutes is the clock taken to have moved, and proven steady again.` };
+    if (d.nc_age != null && d.nc_age < 20 && (d.fix_age == null || d.fix_age < 12)) return { cls: 'carry', text: `<b>Clock:</b> ${set} · too weak for some replies`,
+      title: heard + `Some replies of the last seconds got no position: the clock line for them was too weak — too few replies, too short a stretch or too much scatter. A reference aircraft’s own position is made without its own replies, so with only two of them each one’s line rests on the other alone.` + (ck.steady ? '' : ` ${nm}’s clock is not proven steady at the moment, so there is no held level to use instead.`) };
+    return { cls: 'ok', text: `<b>Clock:</b> ${set}`,
       title: heard + `${nm}’s clock is set by the replies of ${ck.ac} other aircraft with a good position` + (ck.steady ? '; it has proven steady, so its level will be held when no aircraft can set it.' : '.') };
   }
   function showClk(c) {

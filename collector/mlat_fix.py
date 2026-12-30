@@ -119,15 +119,28 @@ CLK_HOLD_END   = (30.0, 10, 30)   # … and, either way, in the last 30 s before
 #            So the level is carried as far as the clock has shown itself steady — some 2 hours right after it is
 #            proven, the whole STEADY_MAX once an hour or two of samples lie behind it — and a clock that only just
 #            passes the proof (0.1 ns/s) is let go after about 40 minutes (CLK_MAX_SIG);
-#   dropped  when the references leave the level: in the last two minutes no aircraft agrees with it (within
-#            STEADY_DROP) and two or more aircraft are off it by the same amount — the reference signal was lost and
-#            the clock drifts — or the references are off by more than STEADY_JUMP for ten seconds — the decoder
-#            restarted and the count began anew (not used from the third such second).  It is then proven again from nothing, and until then, as for every clock that is not
-#            steady, the rules above hold as before.  ONE aircraft off the level by less than that is not the
-#            clock but the aircraft: on the first night 74 minutes had exactly one aircraft more than 300 ns off
-#            (up to 1.4 us, also among those the GPS-timed receivers had confirmed within their 400 ns), and not
-#            one minute had two aircraft off together with nobody on the level.  Its references are simply not
-#            followed — until then the engine had to take such an aircraft's line at night.
+#   in question  when the references leave the level: in the last two minutes no aircraft agrees with it (within
+#            STEADY_DROP) and two or more aircraft — at least half of them — are off it by the same amount.  The level is then NOT used (for
+#            STEADY_Q_HOLD seconds past the last such second), and the time the disagreement lasts is added up:
+#              - an aircraft back on the level ends it, and the sum starts from nothing — the aircraft were off, not
+#                the clock;
+#              - STEADY_Q_SEC seconds of it: the clock has moved (the reference signal was lost and the clock
+#                drifted, or stepped) — dropped, and proven again from nothing;
+#              - a pause of more than STEADY_Q_FORGET seconds also starts the sum from nothing.
+#            To the afternoon of 30 Dec 2026 the level was dropped at the first such second.  That afternoon it
+#            went at 13:59:07 UTC with "2 aircraft off by about 407 ns": one aircraft alone had been 310-500 ns off
+#            for three minutes, a second came into view 433 ns off — and was within 5 ns of the old level two and a
+#            half minutes later.  The clock had not moved.  Replies of an aircraft that has just come into view, or
+#            is about to leave it, reach this receiver 0.3-0.9 us late (always late: a longer path), and with two
+#            such aircraft and nobody else in a thin sky the rule took them for the clock.  After a drop the proof
+#            needs STEADY_MIN_AC aircraft for twenty minutes, which a thin sky does not give: the level stayed lost;
+#   dropped  at once only when the references are off by more than STEADY_JUMP for ten seconds — the decoder
+#            restarted and the count began anew (not used from the third such second).  Until it is proven again,
+#            as for every clock that is not steady, the rules above hold as before.  ONE aircraft off the level is
+#            not the clock but the aircraft: on the first night 74 minutes had exactly one aircraft more than
+#            300 ns off (up to 1.4 us, also among those the GPS-timed receivers had confirmed within their 400 ns).
+#            Its references are simply not followed — until then the engine had to take such an aircraft's line
+#            at night.
 STEADY_ON      = True
 STEADY_STEP    = 60.0
 STEADY_WIN     = 300.0
@@ -138,6 +151,10 @@ STEADY_TOL     = 250.0    # ns
 STEADY_AVG     = 3600.0
 STEADY_DROP    = 300.0    # ns
 STEADY_JUMP    = 1e6      # ns
+STEADY_Q_SEC   = 600.0    # s of disagreement (aircraft off alike, nobody on the level) before the level is dropped
+STEADY_Q_HOLD  = 120.0    # s past the last such second the level is not used
+STEADY_Q_GAP   = 5.0      # s: at most this much is added per check (references come second by second)
+STEADY_Q_FORGET = 1800.0  # s: after a pause this long the sum starts from nothing
 STEADY_MAX     = 6 * 3600.0
 STEADY_HIST    = 6 * 3600.0
 STEADY_NS_S    = 0.002    # ns/s
@@ -1490,22 +1507,49 @@ class Fixer:
             last = list(chk)[-3:]
             st["susp"] = len(last) == 3 and all(abs(x[1]) > STEADY_JUMP for x in last)    # a new count: not used from the first seconds
             jump = len(chk) >= 10 and all(abs(x[1]) > STEADY_JUMP for x in list(chk)[-10:])     # ten seconds of a new count
-            if off:
+            q = st.get("q")
+            if off or q is not None:
                 by: dict = {}
                 for _, dv, ic in chk:
                     by.setdefault(ic, []).append(dv)
                 md = [_med(v) for v in by.values() if len(v) >= 10]
                 offs = [m for m in md if abs(m) > STEADY_DROP]
-                if jump or (offs and len(offs) == len(md) and (
-                        max(abs(m) for m in offs) > STEADY_JUMP
-                        or (len(offs) >= 2 and max(offs) - min(offs) <= STEADY_DROP))):
-                    # nobody on the level, and a new count or several aircraft off alike: the clock has moved
+                none_on = bool(offs) and len(offs) == len(md)
+                far = none_on and max(abs(m) for m in offs) > STEADY_JUMP
+                # off alike: two or more of them, and at least half, within STEADY_DROP of each other (around their
+                # median) — with several aircraft one that is late on top of it must not hide the others' agreement
+                m0 = _med(offs) if offs else 0.0
+                near = [m for m in offs if abs(m - m0) <= STEADY_DROP / 2.0]
+                alike = none_on and len(near) >= 2 and 2 * len(near) >= len(offs)
+                why = None
+                if jump or far:
+                    why = "a new count"            # ten seconds of it, or every aircraft: dropped at once
+                elif alike:
+                    # nobody on the level and several aircraft off alike: in question (see STEADY_Q_*) — not used,
+                    # and dropped only when it lasts
+                    if q is None or upto - q["t"] > STEADY_Q_FORGET:
+                        if q is None:
+                            self.c["steady_q"] += 1
+                            log.info("MLAT: the references of %s disagree with its level (%d aircraft off by about %d ns) — the level is "
+                                     "not used until one agrees, and dropped if this lasts %d min", self.names.get(bit, bit),
+                                     len(near), int(_med(near)), int(STEADY_Q_SEC / 60))
+                        q = st["q"] = {"t0": float(upto), "t": float(upto), "dur": 0.0, "off": _med(near), "n": len(near)}
+                    else:
+                        q["dur"] += min(max(0.0, upto - q["t"]), STEADY_Q_GAP)
+                        q["t"], q["off"], q["n"] = float(upto), _med(near), len(near)
+                    if q["dur"] >= STEADY_Q_SEC:
+                        why = "%d aircraft off by about %d ns for %d min" % (len(near), int(_med(near)), int(q["dur"] / 60))
+                elif q is not None and len(md) > len(offs):
+                    # an aircraft is on the level again: they were off, not the clock
+                    log.info("MLAT: a reference of %s agrees with its level again (in question for %d s) — the level is used as before",
+                             self.names.get(bit, bit), int(upto - q["t0"]))
+                    st.pop("q", None)
+                if why is not None:
                     self.steady.pop(bit, None)
                     self._st_s[bit].clear()
                     chk.clear()
                     self.c["steady_drop"] += 1
-                    log.info("MLAT: the clock of %s has left its level (%s) — proving it steady again", self.names.get(bit, bit),
-                             "a new count" if jump or max(abs(m) for m in offs) > STEADY_JUMP else "%d aircraft off by about %d ns" % (len(offs), int(_med(offs))))
+                    log.info("MLAT: the clock of %s has left its level (%s) — proving it steady again", self.names.get(bit, bit), why)
                     st = None
         if upto < self._st_next.get(bit, 0):
             return
@@ -1550,10 +1594,14 @@ class Fixer:
 
     def _steady_line(self, bit: int, t: float):
         """The level of a clock proven steady at t: (offset, 0, t, sigma, seconds since the last agreeing reference),
-        or None — not proven, its newest references disagree, or carried for more than STEADY_MAX."""
+        or None — not proven, its newest references disagree (a new count, or in question), or carried for more than
+        STEADY_MAX."""
         st = self.steady.get(bit)
         if st is None or st["susp"]:
             return None
+        q = st.get("q")
+        if q is not None and t - q["t"] <= STEADY_Q_HOLD:
+            return None                            # the references disagree with it right now (STEADY_Q_*)
         g = max(0.0, t - st["t"])
         if g > STEADY_MAX:
             return None
@@ -2206,6 +2254,10 @@ class Fixer:
                            steady={"since": round(st["since"]), "n": st["n"], "ref_age": round(max(0.0, now - st["t"])),
                                    "max": int(min(STEADY_MAX, math.sqrt(max(0.0, CLK_MAX_SIG ** 2 - SIG_CNT_NS ** 2)) / st["r"])),
                                    "rate": round(st["r"], 4), "susp": bool(st["susp"])})
+                # in question (from the evening of 2026-12-30): the references disagree with the level right now
+                q = st.get("q")
+                if q is not None and now - q["t"] <= STEADY_Q_HOLD + DELAY:
+                    out["steady"]["q"] = {"off": int(round(q["off"])), "n": q["n"], "dur": int(q["dur"]), "max": int(STEADY_Q_SEC)}
                 if out.get("hold") is not None:
                     out["hold_max"] = out["steady"]["max"]
             return out

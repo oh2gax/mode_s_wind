@@ -903,7 +903,18 @@
     if (m && m.cls === 'stop') return { cls: 'none', text: `<b>No clock:</b> no positions with ${nm} · ${cause}`,
       title: heard + `Without reference aircraft ${nm}’s clock cannot be set, and a position needs all three receivers. The positions return by themselves.` };
     if (!ck || ck.age == null) return { cls: 'wait', text: '<b>Clock:</b> no line yet', title: heard + `${nm}’s clock has not been set since the start.` };
-    return { cls: 'ok', text: `<b>Clock:</b> set by ${ck.ac} aircraft`,
+    // from the evening of 2026-12-30: two states in which the line is there but not all is well (amber) —
+    //  - the references disagree with the level of a steady clock (several aircraft off it alike, nobody on it): the
+    //    level is in question and not used until one agrees again;
+    //  - some replies of the last seconds got no fix because the line for them was too weak (with only two reference
+    //    aircraft each one's own line rests on the other alone) — the receivers table says "too weak" only for the
+    //    line fitted last, so it comes and goes there
+    const set = `set by ${ck.ac} aircraft`;
+    if (ck.steady && ck.steady.q) return { cls: 'carry', text: `<b>Clock:</b> ${set} · held level in question`,
+      title: heard + `${ck.steady.q.n} aircraft are off ${nm}’s held level by about ${ck.steady.q.off} ns, alike, and none is on it. Most often these are aircraft at the edge of its reception, whose replies arrive late; the level is not used until one agrees again. Only if this lasts ${Math.round(ck.steady.q.max / 60)} minutes is the clock taken to have moved, and proven steady again.` };
+    if (d.nc_age != null && d.nc_age < 20 && (d.fix_age == null || d.fix_age < 12)) return { cls: 'carry', text: `<b>Clock:</b> ${set} · too weak for some replies`,
+      title: heard + `Some replies of the last seconds got no position: the clock line for them was too weak — too few replies, too short a stretch or too much scatter. A reference aircraft’s own position is made without its own replies, so with only two of them each one’s line rests on the other alone.` + (ck.steady ? '' : ` ${nm}’s clock is not proven steady at the moment, so there is no held level to use instead.`) };
+    return { cls: 'ok', text: `<b>Clock:</b> ${set}`,
       title: heard + `${nm}’s clock is set by the replies of ${ck.ac} other aircraft with a good position` + (ck.steady ? '; it has proven steady, so its level will be held when no aircraft can set it.' : '.') };
   }
   function showClk(c) {
@@ -966,6 +977,7 @@
         (r.clock.ac === 1 && !r.clock.weak ? ' <span title="Only one other aircraft with a good position is heard together with this receiver: the line is used with a wider timing error">(one reference)</span>' : '') +
         ` · ±${r.clock.sig} ns · drift ${(r.clock.drift / 1000).toFixed(3)} ppm` +
         (r.clock.steady ? ` · <span title="The clock has proven steady (an external reference): its level from ${r.clock.steady.n} samples of the last hour is held when no reference aircraft is heard, for up to ${clkDur(r.clock.steady.max)}. A reference agreed with it ${clkDur(r.clock.steady.ref_age)} ago.">steady</span>` : '') +
+        (r.clock.steady && r.clock.steady.q ? ` · <span class="mst-warn" title="The references disagree with the held level at the moment (${r.clock.steady.q.n} aircraft off it by about ${r.clock.steady.q.off} ns, alike, and none on it) — most often aircraft at the edge of this receiver’s reception, whose replies arrive late. The level is not used until one agrees again; only if this lasts ${Math.round(r.clock.steady.q.max / 60)} minutes is the clock taken to have moved">level in question</span>` : '') +
         (r.clock.weak ? ' · <span class="mst-warn" title="Too few replies, too short a stretch or too much scatter for a position fix">too weak for a fix</span>' : '') +
         (r.clock.age > 30 ? ` · <span class="mst-warn" title="No other aircraft with a usable position has been heard together with this receiver since then: no position fixes meanwhile">no reference for ${Math.round(r.clock.age)} s</span>` : '');
       return `<tr><td>${esc(String(r.id).replace(/^MODES-/, ''))}</td><td>${r.gps ? 'GPS' : 'counter'}</td><td>${stt}</td></tr>`;
