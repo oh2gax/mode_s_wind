@@ -193,6 +193,10 @@
                background: rgba(15, 23, 42, .93); color: #e2e8f0; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); font-size: 11.5px; }
     [data-theme="light"] .mlm-trf { background: rgba(255, 255, 255, .96); color: #1e293b; }
     .mlm-trf.solid { background: #0f172a; } [data-theme="light"] .mlm-trf.solid { background: #fff; }
+    .mlm-ckw { left: 66px; top: 282px; width: 560px; height: 220px; min-height: 26px; }
+    .mlm-trf .mlm-ckw-body { overflow: hidden; padding: 4px 6px 2px; }
+    .mlm-ckw-in { position: relative; width: 100%; height: 100%; }
+    .mlm-trf-hdr > span#mlm-ckw-n { flex: 1; font-size: 11px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .mlm-trf.min { height: auto !important; resize: none; min-height: 0; }
     .mlm-trf.min .mlm-trf-body { display: none; }
     .mlm-trf-hdr { display: flex; align-items: center; gap: 8px; padding: 3px 6px 3px 9px; cursor: move; user-select: none; touch-action: none; border-bottom: 1px solid var(--border, #334155); flex: 0 0 auto; }
@@ -249,6 +253,7 @@
       <label title="Show Sel Alt: the altitude selected in the cockpit, when the aircraft sends it, after the level in the label as on the Live Map and the Windshear map (019↑060 = at 1 900 ft, climbing, 6 000 ft selected). It comes from the aircraft's own messages also when the position is ours"><input type="checkbox" id="mlm-sal"> Show Sel Alt</label>
       <label title="Solo: with an aircraft selected (on the map, in the list or in the Traffic window) only that aircraft is drawn; with none selected, all are"><input type="checkbox" id="mlm-solo"> Solo</label>
       <label title="Traffic list: a movable, resizable window with every aircraft that has a fix, and what the multilateration knows of it; its Flights list has the aircraft of the last 3 to 24 hours, each with a Replay button. It can stand over the map or be dragged beside it, over the column on the right"><input type="checkbox" id="mlm-trfon" checked> Traffic list</label>
+      <label title="Clock chart: the Charts view’s picture of the clock of the receiver without GPS time, as a movable, resizable window over the map — of the position attempts of each step, the share made on a fitted line, on the clock carried for up to three minutes, on the held level of a steady clock, and lost for want of a clock. The last hour by the minute, or 24 hours in 10-minute steps"><input type="checkbox" id="mlm-ckon"> Clock chart</label>
     </span>
     <span class="mst-hdr-note" id="mlm-note"></span>
   </div>
@@ -263,6 +268,16 @@
         <span id="mlm-trf-n"></span>
         <button type="button" id="mlm-trf-min" title="Minimize / restore">–</button></div>
       <div class="mlm-trf-body" id="mlm-trf-body"><table class="mst-table" id="mlm-trf-tab"></table></div>
+    </div>
+    <!-- Clock chart window (from the evening of 2026-12-30): the Charts view's "clock through the period" bars, beside
+         the map they explain — made like the Traffic window: dragged by its title bar, resized from its corner,
+         minimized to the title bar; place, size, range and state are kept in the browser (static/js/mlat_map.js) -->
+    <div class="mlm-trf mlm-ckw" id="mlm-ckw" style="display:none">
+      <div class="mlm-trf-hdr" id="mlm-ckw-hdr" title="Drag to move — over the map or beside it"><b>Clock</b>
+        <span class="mlm-trf-seg" id="mlm-ckw-rng" role="group" aria-label="Period"><button type="button" data-ckr="1h" title="The last hour, by the minute">1 h</button><button type="button" data-ckr="24h" title="The last 24 hours, in 10-minute steps">24 h</button></span>
+        <span id="mlm-ckw-n" title="Share of the position attempts of the period shown"></span>
+        <button type="button" id="mlm-ckw-min" title="Minimize / restore">–</button></div>
+      <div class="mlm-trf-body mlm-ckw-body"><div class="mlm-ckw-in"><canvas id="mlm-ckw-cv"></canvas></div></div>
     </div>
     <div class="mlm-mapwrap" id="mlm-mapwrap"><div id="mlm-map"></div>
       <div class="mlm-legend" id="mlm-legend"></div>

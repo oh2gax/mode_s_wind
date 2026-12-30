@@ -46,7 +46,8 @@
   if (!$('mst-mlat-map')) return;
   const POLL = 5000;
   const LS = { win: 'ms_mlm_win', exp: 'ms_mlm_exp', adsb: 'ms_mlm_adsb', amb: 'ms_mlm_amb', lbl: 'ms_mlm_lbl', vec: 'ms_mlm_vec', view: 'ms_mlm_view',
-               solo: 'ms_mlm_solo', sal: 'ms_mlm_sal', trfon: 'ms_mlm_trfon', trf: 'ms_mlm_trf', trfsort: 'ms_mlm_trfsort' };
+               solo: 'ms_mlm_solo', sal: 'ms_mlm_sal', trfon: 'ms_mlm_trfon', trf: 'ms_mlm_trf', trfsort: 'ms_mlm_trfsort',
+               ckon: 'ms_mlm_ckon', ckw: 'ms_mlm_ckw', ckrng: 'ms_mlm_ckrng' };
   const VEC_SEC = 30;
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (_) { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* a convenience only */ } };
@@ -66,9 +67,11 @@
     win: +lsGet(LS.win, '300'), exp: +lsGet(LS.exp, '500'),
     adsb: lsGet(LS.adsb, '1') === '1', amb: lsGet(LS.amb, '0') === '1', lbl: lsGet(LS.lbl, '1') === '1',
     vec: lsGet(LS.vec, '1') === '1', cov: lsGet('ms_mlm_cov', 'off'), ils: lsGet('ms_mlm_ils', '1') === '1',
-    solo: lsGet(LS.solo, '0') === '1', sal: lsGet(LS.sal, '0') === '1', trfon: lsGet(LS.trfon, '1') === '1',
+    solo: lsGet(LS.solo, '0') === '1', sal: lsGet(LS.sal, '0') === '1', trfon: lsGet(LS.trfon, '1') === '1', ckon: lsGet(LS.ckon, '0') === '1',
   };
   let atc = null;                             // the canvas with the squares, vectors and labels
+  // the clock chart window (see ckShow below; from the evening of 2026-12-30)
+  const CKW = { rng: lsGet(LS.ckrng, '1h') === '24h' ? '24h' : '1h', ch: null, data: null, timer: null, busy: false, drag: null };
   let hov = null;                             // the aircraft under the mouse: its info as an extended label (from 2026-12-30)
   let gridLayer = null, gridData = null, gridT = 0, selCh = {};
   let susData = null, susT = 0;
@@ -222,6 +225,7 @@
     bar.querySelectorAll('[data-mlview]').forEach(b => b.classList.toggle('active', b.dataset.mlview === view));
     clearTimeout(timer);
     if (onMap) { initMap(); setTimeout(() => map && map.invalidateSize(), 50); if (RP.on) { rpFrame(); rpLoop(); } else poll(true); if (S.grid) gridLoad(); if (S.cov !== 'off') covLoad(); trfShow(); rpRange(false); }
+    ckShow();
   }
   document.addEventListener('mst-mlat', e => { tabOn = !!(e.detail && e.detail.on); apply(); });
   $('mst-mlat-views').addEventListener('click', e => {
@@ -264,6 +268,8 @@
   $('mlm-sal').addEventListener('change', e => { S.sal = e.target.checked; lsSet(LS.sal, S.sal ? '1' : '0'); draw(); renderList(); });
   $('mlm-trfon').checked = S.trfon;
   $('mlm-trfon').addEventListener('change', e => { S.trfon = e.target.checked; lsSet(LS.trfon, S.trfon ? '1' : '0'); trfShow(); renderList(); });
+  $('mlm-ckon').checked = S.ckon;
+  $('mlm-ckon').addEventListener('change', e => { S.ckon = e.target.checked; lsSet(LS.ckon, S.ckon ? '1' : '0'); ckShow(); });
 
   // ── map ─────────────────────────────────────────────────────────────────
   function setTiles() {
@@ -1147,6 +1153,119 @@
     w.style.display = S.trfon ? '' : 'none';
     if (S.trfon) trfClamp();
   }
+  // ── The clock chart window (from the evening of 2026-12-30) ─────────────────────────────────────────────
+  // The Charts view's "clock of the receiver without GPS time, through the period" beside the map it explains: of
+  // the position attempts of each step (tried + lost for want of a clock) the share made on a fitted line, on the
+  // clock carried for up to three minutes, on the held level of a steady clock, and lost.  The same numbers
+  // (/api/mlat/fixstats: tr, hd, hl, nc) and colours as static/js/mlat_charts.js.  The window is made like the
+  // Traffic window: dragged by its title bar, resized from its corner, minimized; place, size, range and state are
+  // kept in the browser (ms_mlm_ckon, ms_mlm_ckw, ms_mlm_ckrng).  It asks the server once a minute while it is open.
+  const ckCol = () => light() ? { a: '#1d4ed8', b: '#c2410c', c: '#7c3aed', h: '#0f766e', txt: '#475569' } : { a: '#3b82f6', b: '#ea580c', c: '#8b5cf6', h: '#14b8a6', txt: '#94a3b8' };
+  const ckOpen = () => S.ckon && tabOn && view === 'map' && !$('mlm-ckw').classList.contains('min');
+  function ckGeom() { try { return JSON.parse(lsGet(LS.ckw, 'null')) || {}; } catch (_) { return {}; } }
+  function ckSave() {
+    const w = $('mlm-ckw'), g = ckGeom(), min = w.classList.contains('min');
+    g.x = w.offsetLeft; g.y = w.offsetTop; g.min = min;
+    if (!min && w.offsetWidth > 0) { g.w = w.offsetWidth; g.h = w.offsetHeight; }
+    lsSet(LS.ckw, JSON.stringify(g));
+  }
+  function ckClamp() {
+    const w = $('mlm-ckw'), box = $('mst-mlat-map');
+    if (!box.clientWidth || w.style.display === 'none') return;
+    const x = Math.max(0, Math.min(w.offsetLeft, box.clientWidth - w.offsetWidth)), y = Math.max(0, Math.min(w.offsetTop, box.clientHeight - w.offsetHeight));
+    w.style.left = x + 'px'; w.style.top = y + 'px';
+    w.style.maxWidth = Math.max(240, box.clientWidth - x) + 'px'; w.style.maxHeight = Math.max(26, box.clientHeight - y) + 'px';
+    const mp = $('mlm-mapwrap'), cx = x + w.offsetWidth / 2, cy = y + w.offsetHeight / 2;
+    w.classList.toggle('solid', cx < mp.offsetLeft || cx > mp.offsetLeft + mp.offsetWidth || cy < mp.offsetTop || cy > mp.offsetTop + mp.offsetHeight);
+  }
+  function ckShow() {
+    const w = $('mlm-ckw');
+    w.style.display = S.ckon ? '' : 'none';
+    for (const b of $('mlm-ckw-rng').children) b.classList.toggle('on', b.dataset.ckr === CKW.rng);
+    clearTimeout(CKW.timer);
+    if (!S.ckon) return;
+    ckClamp();
+    if (ckOpen()) ckPoll();
+  }
+  async function ckPoll() {
+    clearTimeout(CKW.timer);
+    if (!ckOpen()) return;
+    if (!CKW.busy) {
+      CKW.busy = true;
+      const rng = CKW.rng;
+      try {
+        const r = await fetch('/api/mlat/fixstats?range=' + rng, { cache: 'no-store' });
+        if (r.ok) { const d = await r.json(); if (rng === CKW.rng) { CKW.data = d; ckDraw(); } }
+      } catch (_) { /* the next minute tries again */ }
+      CKW.busy = false;
+    }
+    if (ckOpen()) CKW.timer = setTimeout(ckPoll, 60000);
+  }
+  function ckDraw() {
+    const d = CKW.data, note = $('mlm-ckw-n');
+    if (!d || typeof Chart === 'undefined') return;
+    if (!d.on) { note.textContent = 'position fixes are off'; return; }
+    const C = ckCol(), R = d.series || [], pad2 = n => String(n).padStart(2, '0');
+    const L = R.map(r => { const t = new Date(r.t * 1000); return pad2(t.getUTCHours()) + ':' + pad2(t.getUTCMinutes()); });
+    const att = r => (r.tr || 0) + (r.nc || 0), sh = (v, r) => att(r) >= 20 ? +(100 * v / att(r)).toFixed(1) : null;
+    const ds = [
+      { label: 'on a fitted line', data: R.map(r => sh((r.tr || 0) - (r.hd || 0), r)), backgroundColor: C.a },
+      { label: 'carried, up to 3 min', data: R.map(r => sh((r.hd || 0) - (r.hl || 0), r)), backgroundColor: C.c },
+      { label: 'level held (steady clock)', data: R.map(r => sh(r.hl || 0, r)), backgroundColor: C.h },
+      { label: 'no clock', data: R.map(r => sh(r.nc || 0, r)), backgroundColor: C.b }].map(x => Object.assign({ borderWidth: 0, borderRadius: 2 }, x));
+    const cfg = { type: 'bar', data: { labels: L, datasets: ds },
+      options: { animation: false, responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: true, labels: { color: C.txt, boxWidth: 12, padding: 8, font: { size: 10 } } },
+                   tooltip: { callbacks: { label: it => `${it.dataset.label}: ${it.parsed.y == null ? '—' : it.parsed.y + ' %'}` } } },
+        scales: { x: { stacked: true, grid: { display: false }, ticks: { color: C.txt, maxRotation: 0, autoSkip: true, maxTicksLimit: 10, font: { size: 10 } } },
+                  y: { stacked: true, beginAtZero: true, max: 100, grid: { color: 'rgba(148,163,184,.18)' }, ticks: { color: C.txt, font: { size: 10 } },
+                       title: { display: true, text: '% of the attempts', color: C.txt, font: { size: 10 } } } } } };
+    if (CKW.ch) { CKW.ch.data = cfg.data; CKW.ch.options = cfg.options; CKW.ch.update('none'); }
+    else CKW.ch = new Chart($('mlm-ckw-cv'), cfg);
+    // the period in one line, in the title bar: the shares of all its attempts
+    const T = d.total || {}, tA = (T.tr || 0) + (T.nc || 0), p = v => tA ? (100 * v / tA).toFixed(v && 100 * v / tA < 10 ? 1 : 0) + ' %' : '—';
+    note.textContent = !R.length ? 'no statistics yet' : !tA ? 'no position attempts in this period' :
+      `fitted ${p((T.tr || 0) - (T.hd || 0))} · carried ${p((T.hd || 0) - (T.hl || 0))} · level held ${p(T.hl || 0)} · no clock ${p(T.nc || 0)} · UTC`;
+  }
+  (function ckInit() {
+    const w = $('mlm-ckw'), hdr = $('mlm-ckw-hdr'), g = ckGeom();
+    if (g.x != null) { w.style.left = g.x + 'px'; w.style.top = g.y + 'px'; }
+    if (g.w) { w.style.width = g.w + 'px'; w.style.height = g.h + 'px'; }
+    w.classList.toggle('min', !!g.min);
+    hdr.addEventListener('pointerdown', e => {
+      if (e.target.closest('button')) return;
+      CKW.drag = { x: e.clientX - w.offsetLeft, y: e.clientY - w.offsetTop };
+      hdr.setPointerCapture(e.pointerId); e.preventDefault();
+    });
+    hdr.addEventListener('pointermove', e => {
+      if (!CKW.drag) return;
+      w.style.left = (e.clientX - CKW.drag.x) + 'px'; w.style.top = (e.clientY - CKW.drag.y) + 'px';
+      ckClamp();
+    });
+    const end = () => { if (CKW.drag) { CKW.drag = null; ckSave(); } };
+    hdr.addEventListener('pointerup', end); hdr.addEventListener('pointercancel', end);
+    $('mlm-ckw-min').addEventListener('click', () => {
+      const min = !w.classList.contains('min');
+      if (min) ckSave();                             // the open size, before it collapses
+      w.classList.toggle('min', min);
+      if (!min) { const q = ckGeom(); if (q.h) w.style.height = q.h + 'px'; }
+      $('mlm-ckw-min').textContent = min ? '+' : '–';
+      ckSave(); ckShow();
+    });
+    $('mlm-ckw-min').textContent = g.min ? '+' : '–';
+    $('mlm-ckw-rng').addEventListener('click', e => {
+      const b = e.target.closest('[data-ckr]');
+      if (!b || b.dataset.ckr === CKW.rng) return;
+      CKW.rng = b.dataset.ckr; lsSet(LS.ckrng, CKW.rng); ckShow();
+    });
+    if (typeof ResizeObserver !== 'undefined') {
+      let t = null;
+      new ResizeObserver(() => { clearTimeout(t); t = setTimeout(() => { if (w.style.display !== 'none' && !CKW.drag) { ckClamp(); ckSave(); } }, 300); }).observe(w);
+    }
+    window.addEventListener('resize', ckClamp);
+    new MutationObserver(() => { if (CKW.data && ckOpen()) ckDraw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    for (const ev of ['wheel', 'dblclick', 'mousedown', 'touchstart']) w.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+  })();
   (function trfInit() {
     const w = $('mlm-trf'), hdr = $('mlm-trf-hdr'), g = trfGeom();
     if (g.x != null && g.v !== 2) { g.x += 12; g.y += 8; }          // a place stored against the map box: the same spot

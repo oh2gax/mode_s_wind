@@ -84,6 +84,16 @@ Whether the level is being held could be read only lower down in the Position fi
 - The receivers table and the framed line are unchanged.
 - `t_steadyui.js` now 21 of 21: the status line for a fitted line (green, above the tiles), the level held with a quiet sky, with nine aircraft and none usable, with one of nine usable, no clock (red, with the framed *No position fixes for 3 min*), a carried clock (amber), and the app's line for the held and the carried clock; dark and light theme looked at in screenshots.
 
+### MLAT map: the clock chart as a window over the map (`static/js/mlat_map.js`, `web/templates/stats.html`)
+
+The picture that shows how the positions of a period were made — *The clock of the receiver without GPS time, through the period* — was only in the Charts view. It can now stand beside the map it explains.
+- **Clock chart** in the map's row of options (off by default; `ms_mlm_ckon`) opens the window `#mlm-ckw`: the same stacked bars as the Charts view, from the same numbers (`/api/mlat/fixstats`: `tr`, `hd`, `hl`, `nc`) and in the same colours — of the position attempts of each step, the share made *on a fitted line*, *carried, up to 3 min*, on the *level held (steady clock)* and with *no clock* (a step needs 20 attempts).
+- **1 h / 24 h** in its title bar: the last hour by the minute, or 24 hours in 10-minute steps (`ms_mlm_ckrng`). Beside them the period in one line — *fitted 87 % · carried 1.2 % · level held 9.8 % · no clock 2.0 % · UTC*.
+- **Made like the Traffic window** (the same look and rules): dragged by its title bar, over the map or beside it; resized from its corner, the chart following; minimized to the title bar; it cannot leave the view. Place, size and state are kept in the browser (`ms_mlm_ckw`).
+- It asks the server once a minute while it is open in the Map view — not when unticked, minimized or in another view. Dark and light theme.
+- The phone app is unchanged (its Charts panel has the chart).
+- `t_ckw.js` (browser; the statistics answered with made-up steps; 17 of 17): off by default and nothing asked; the four shares and their values; the line in the title bar; the chart fills the window; 24 h asked and remembered; dragged; kept inside the view; resized from the corner with the mouse; minimized and restored with fresh numbers; the other theme's colours; place, size and range after a reload; another view and back; unticked. `t_steadyui.js` 25 of 25 and `t_mlext.js` 46 of 46 again.
+
 ### MLAT map: the info text as an extended label, kept for the selected aircraft (`static/js/mlat_map.js`)
 
 The aircraft's info text (callsign, type, registration, address; level, receivers; expected and measured error; no position / unresolved) was a map tooltip, shown only while the mouse was on the square. Now:
