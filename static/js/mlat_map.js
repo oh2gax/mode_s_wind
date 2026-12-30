@@ -640,7 +640,8 @@
     const L2 = `${lvl(p[3])}${onQnh(p[3]) != null ? ` (QNH ${Math.round(state.qnh)})` : ''} · ${o.nrx || 3} receivers`;
     const out = [L1, L2];
     const gs = o.vel && o.vel[0] != null ? Math.round(o.vel[0]) : null, rg = repGs(o);
-    if (gs != null || rg != null) out.push('GS ' + (gs != null ? `${gs} kt ours` : '') + (gs != null && rg != null ? ' · ' : '') + (rg != null ? `${Math.round(rg)}${gs != null ? '' : ' kt'} reported` : ''));
+    // "GS 329 kt · 330 kt reported": the first is our own track's (the word "ours" was left out the same afternoon)
+    if (gs != null || rg != null) out.push('GS ' + [gs != null ? `${gs} kt` : null, rg != null ? `${Math.round(rg)} kt reported` : null].filter(Boolean).join(' · '));
     out.push(`expected ±${mTxt(p[4])}`);
     if (o.err != null) out.push(`measured ${mTxt(o.err)} from its ADS-B position`);
     else if (!o.pos) out.push(o.np0 ? 'sends no position, and says so (type code 0)' : 'sends no position');
