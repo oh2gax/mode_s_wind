@@ -595,6 +595,8 @@ class _Acc:
         self.heard = [set() for _ in range(na)]
         self.fixed = [set() for _ in range(na)]
         self.clock: list = []                      # (sigma ns, drift ns/s, replies, aircraft)
+        self.hm = 0.0                              # the longest time (s) the level of a steady clock was held for an attempt (from 2026-12-30; c["hl"] counts them)
+        self.sv = None                             # the steady clock at the close: [level, newest sample (ns from the level at the proof), proven at, rate bound ns/s, 1]
         self.rs: list = []                         # seconds from a hypothesis' first fix to its confirmation
         self.gb: dict = {}                         # GPS receiver id → [(constant ns against the main one, aircraft)]
         self.low = None
@@ -705,6 +707,12 @@ class _Acc:
                          int(_med([x[2] for x in self.clock])), int(_med([x[3] for x in self.clock]))]
         if self.rs:
             out["rs"] = [len(self.rs), int(_med(self.rs))]
+        # from 2026-12-30, the steady clock: attempts on the held level (part of "hd"), the longest time held (s),
+        # and the level itself — only in the periods that have them
+        if c["hl"]:
+            out["hl"], out["hm"] = c["hl"], int(self.hm)
+        if self.sv is not None:
+            out["sv"] = self.sv
         if self.gb:                                # [median, aircraft, lowest, highest] of the period's values
             out["gb"] = {k: [round(_med([x[0] for x in v]), 1), int(_med([x[1] for x in v])),
                              round(min(x[0] for x in v), 1), round(max(x[0] for x in v), 1)]
@@ -775,6 +783,17 @@ def combine(recs: list, t0: int | None = None) -> dict:
     if cks:
         out["ck"] = [round(_med([c[0] for c in cks]), 1), round(_med([c[1] for c in cks]), 2),
                      int(_med([c[2] for c in cks])), int(_med([c[3] for c in cks]))]
+    # the steady clock (from 2026-12-30): attempts on the held level, the longest hold; the level as the median of
+    # the periods of the newest proof (a level is counted from its own proof: two proofs are not mixed)
+    hl = sum(r.get("hl", 0) for r in recs)
+    if hl:
+        out["hl"], out["hm"] = hl, max(r.get("hm", 0) for r in recs)
+    svs = [r["sv"] for r in recs if r.get("sv")]
+    if svs:
+        same = [x for x in svs if x[2] == svs[-1][2]]
+        sm = [x[1] for x in same if x[1] is not None]
+        out["sv"] = [round(_med([x[0] for x in same]), 1), round(_med(sm), 1) if sm else None, svs[-1][2], svs[-1][3],
+                     sum(x[4] for x in same)]
     rss = [r["rs"] for r in recs if r.get("rs")]
     if rss:
         out["rs"] = [sum(x[0] for x in rss), wmed([(x[1], x[0]) for x in rss])]
@@ -811,7 +830,8 @@ def days(hours: list) -> list:
         c = combine(recs, d)
         new = [r for r in recs if r.get("a3") is not None]
         out.append({"t": d, "hours": len(recs), "h3": c["h3"], "tr": c["tr"], "fx": c["fx"], "am": c["am"], "nc": c["nc"],
-                    "hd": c["hd"], "e20": c["e20"], "e40": c["e40"], "ach": sum(r.get("ac", 0) for r in recs),
+                    "hd": c["hd"], "hl": c.get("hl", 0), "hm": c.get("hm", 0),      # on the held level, the longest hold s (from 2026-12-30)
+                    "e20": c["e20"], "e40": c["e40"], "ach": sum(r.get("ac", 0) for r in recs),
                     "nph": sum(r.get("np", 0) for r in recs),
                     "a3n": sum(r["a3"][1] for r in new) if new else None, "nphn": sum(r.get("np", 0) for r in new) if new else None,
                     "ie": c.get("ie"), "pc": c.get("pcs")})
@@ -899,7 +919,7 @@ class Fixer:
         self.held: dict = {}                               # bit → (t, seconds carried, sigma ns) of the last carried use
         self._held = None                                  # seconds carried, of the line just returned (None: a fitted line)
         # the steady clock (from 2026-12-30)
-        self.steady: dict = {}                             # bit → {"lvl", "t" last agreeing reference, "since", "n" samples, "susp"} while proven
+        self.steady: dict = {}                             # bit → {"lvl", "lvl0" at the proof, "t" last agreeing reference, "since", "n" samples, "r" rate bound, "smp" newest sample, "susp"} while proven
         self._st_s: dict = {b: deque() for b in self.cnt}  # bit → level samples (t, level ns, aircraft)
         self._st_next: dict = {}                           # bit → the second the next sample is due
         self._st_chk: dict = {b: deque() for b in self.cnt}   # bit → (t, ns off the level, aircraft) of the entries of the last two minutes
@@ -1102,6 +1122,16 @@ class Fixer:
             self.acc_h = _Acc(int(t // 3600) * 3600, 3000, True)
             return
         if m0 > self.acc_m.t0:
+            # the steady clock as the minute ends (the first counter receiver that has one), for the Charts view
+            sv = None
+            for b in sorted(self.steady):
+                st = self.steady[b]
+                smp = st.get("smp")
+                sv = [round(st["lvl"] - st["lvl0"], 1),
+                      round(smp[1] - st["lvl0"], 1) if smp is not None and smp[0] >= self.acc_m.t0 else None,
+                      int(st["since"]), round(st["r"], 4), 1]
+                break
+            self.acc_m.sv = self.acc_h.sv = sv
             rec = self.acc_m.close()
             with self._lock:
                 self.minutes.append(rec)
@@ -1501,12 +1531,13 @@ class Fixer:
         rc = [x for x in s if s[-1][0] - x[0] <= STEADY_AVG]
         mid = _med([x[1] for x in rc])
         if st is not None:
-            st["lvl"], st["n"], st["r"] = mid, len(rc), self._steady_rate(s)
+            st["lvl"], st["n"], st["r"], st["smp"] = mid, len(rc), self._steady_rate(s), (float(upto), lv)
             return
         near = [x for x in s if abs(x[1] - mid) <= STEADY_TOL / 2.0]
         if len(near) >= STEADY_PROVE[1] and near[-1][0] - near[0][0] >= STEADY_PROVE[0] and 20 * len(near) >= 17 * len(s):
-            self.steady[bit] = {"lvl": _med([x[1] for x in near]), "t": float(upto), "since": float(upto), "n": len(near), "susp": False,
-                                "r": self._steady_rate(near)}
+            l0 = _med([x[1] for x in near])
+            self.steady[bit] = {"lvl": l0, "lvl0": l0, "t": float(upto), "since": float(upto), "n": len(near), "susp": False,
+                                "r": self._steady_rate(near), "smp": (float(upto), lv)}
             chk.clear()
             # only the samples on the level stay (a restart of the count within the last hour left others, far off —
             # in the rate they would make the clock look unsteady for good)
@@ -1699,6 +1730,11 @@ class Fixer:
                 self.c["held"] += 1
                 self.acc_m.c["hd"] += 1
                 self.acc_h.c["hd"] += 1
+                if self._lvl:                      # … on the held level of a steady clock (from 2026-12-30)
+                    for acc in (self.acc_m, self.acc_h):
+                        acc.c["hl"] += 1
+                        if self._held > acc.hm:
+                            acc.hm = self._held
             # arrival in GPS time = counter ns − (base + offset); against the reference receiver
             dr = ((arr[b] - self.base[b] - arr[ref]) - o + self.bias.get(ref, 0.0)) * C_AIR * 1e-9
             s = self.site[b]
@@ -2073,7 +2109,9 @@ class Fixer:
                 "scatter": [s[1:] for s in sc if s[0] >= now - 3600][-2500:],
                 # from 2026-11-21 midday: the receivers behind the bit masks of "cb", and one line per day
                 "rx": {str(b): n for b, n in sorted(self.names.items())},
-                "days": days(hours + ([open_h] if open_h is not None else []))}
+                "days": days(hours + ([open_h] if open_h is not None else [])),
+                # from 2026-12-30: the limits of the carried clock (s; ns), for the text under the level chart
+                "hold": {"short": int(CLK_HOLD_MAX), "max": int(STEADY_MAX), "sig_ns": SIG_CNT_NS, "limit_ns": CLK_MAX_SIG}}
 
     def grid(self, hours: int = 1) -> dict:
         """The accuracy grid alone, for the map (from 2026-11-20 evening): the cells of the last `hours` hours

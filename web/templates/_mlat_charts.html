@@ -16,6 +16,9 @@
     <div class="mst-panel" data-pk="clk">
       <div class="gps-panel-hdr"><span class="gps-panel-title">The clock of the receiver without GPS time, through the period</span><span class="mst-hdr-note">share of the position attempts</span></div>
       <div class="mlc-chart mlc-m"><canvas id="mlc-clk"></canvas></div>
+      <!-- from 2026-12-30: how long the level of a steady clock was held at the longest, per step -->
+      <div class="mst-mlat-sub">Longest time the level of a steady clock was held, minutes</div>
+      <div class="mlc-chart mlc-s"><canvas id="mlc-hm"></canvas></div>
       <div class="mst-mlat-sub">Aircraft that receiver hears together with the time reference</div>
       <div class="mlc-chart mlc-s"><canvas id="mlc-rf"></canvas></div>
       <div class="mlc-txt" id="mlc-clk-t"></div>
@@ -65,6 +68,10 @@
       <div class="mst-mlat-sub">Air temperature at the airport, °C (METAR)</div>
       <div class="mlc-chart mlc-s"><canvas id="mlc-ck-tt"></canvas></div>
       <div class="mlc-txt" id="mlc-ck-t"></div>
+      <!-- from 2026-12-30: the level of a clock that has proven steady (an external reference) against GPS time -->
+      <div class="mst-mlat-sub">Level of the steady clock against GPS time, ns (about its median in this period)</div>
+      <div class="mlc-chart mlc-s"><canvas id="mlc-ck-lv"></canvas></div>
+      <div class="mlc-txt" id="mlc-lv-t"></div>
     </div>
     <!-- from 2026-11-20: how steady the GPS-timed receivers' clocks are against each other -->
     <div class="mst-panel" id="mlc-gb-panel" data-pk="gb">

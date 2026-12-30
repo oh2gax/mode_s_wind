@@ -39,12 +39,14 @@
   const light = () => document.documentElement.dataset.theme === 'light';
   // two series colours (validated for both themes) and a neutral
   // (c: a third hue, from 2026-11-21 — blue / orange / violet pass the palette checks on both surfaces; n is the neutral)
-  const COL = () => light() ? { a: '#1d4ed8', b: '#c2410c', c: '#7c3aed', n: '#64748b', txt: '#475569' } : { a: '#3b82f6', b: '#ea580c', c: '#8b5cf6', n: '#94a3b8', txt: '#94a3b8' };
+  const COL = () => light() ? { a: '#1d4ed8', b: '#c2410c', c: '#7c3aed', h: '#0f766e', n: '#64748b', txt: '#475569' } : { a: '#3b82f6', b: '#ea580c', c: '#8b5cf6', h: '#14b8a6', n: '#94a3b8', txt: '#94a3b8' };
   const GRID = 'rgba(148,163,184,.18)';
   let on = false, rng = lsGet('ms_mlc_rng', '1h'), timer = null, data = null, sus = null;
   const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const num = v => v == null ? '—' : Math.round(v).toLocaleString('en');
   const pct = (a, b, d = 0) => b ? (100 * a / b).toFixed(d) + ' %' : '—';
+  // a stretch of seconds in words: 45 s, 12 min, 2.5 h (from 2026-12-30)
+  const dur = s => s == null ? '—' : s < 120 ? `${Math.round(s)} s` : s < 7200 ? `${Math.round(s / 60)} min` : `${+(s / 3600).toFixed(1)} h`;
   const hm = t => { const d = new Date(t * 1000); return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
   const pad = n => String(n).padStart(2, '0');
   const lab = (t, r) => { const d = new Date(t * 1000); return r === '7d' ? `${d.getUTCDate()}.${d.getUTCMonth() + 1} ${pad(d.getUTCHours())}` : `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`; };
@@ -172,16 +174,24 @@
     const att = r => (r.tr || 0) + (r.nc || 0), sh = (v, r) => att(r) >= 20 ? +(100 * v / att(r)).toFixed(1) : null;
     chart('clk', 'mlc-clk', 'bar', L, [
       { label: 'on a fitted line', data: S.map(r => sh((r.tr || 0) - (r.hd || 0), r)), backgroundColor: C.a },
-      { label: 'on the carried clock', data: S.map(r => sh(r.hd || 0, r)), backgroundColor: C.c },
+      // from 2026-12-30 the carried share in two: along the curve for up to three minutes, and on the held level of a
+      // clock that has proven steady (r.hl; part of r.hd)
+      { label: 'carried, up to 3 min', data: S.map(r => sh((r.hd || 0) - (r.hl || 0), r)), backgroundColor: C.c },
+      { label: 'level held (steady clock)', data: S.map(r => sh(r.hl || 0, r)), backgroundColor: C.h },
       { label: 'no clock', data: S.map(r => sh(r.nc || 0, r)), backgroundColor: C.b }], { stacked: true, y: '% of the attempts', xt: 14, max: 100 });
+    // … and the longest time the level was held in each step
+    chart('hm', 'mlc-hm', 'bar', L, [{ label: 'longest hold, min', data: S.map(r => r.hm ? +(r.hm / 60).toFixed(1) : null), backgroundColor: C.h }], { xt: 14, y: 'min' });
     const rf = i => S.map(r => r.rf ? r.rf[i] : null);
     chart('rf', 'mlc-rf', 'line', L, [
       { label: 'heard', data: rf(0), borderColor: C.n, stepped: true },
       { label: 'send a position', data: rf(1), borderColor: C.b, stepped: true },
       { label: 'usable to set the clock', data: rf(2), borderColor: C.a, stepped: true }], { prec: 0, xt: 14, y: 'aircraft' });
     const tA = (T.tr || 0) + (T.nc || 0);
-    $('mlc-clk-t').textContent = tA ? `In this period ${pct((T.tr || 0) - (T.hd || 0), tA)} of the attempts were made on a fitted line, ${pct(T.hd || 0, tA, 1)} on the clock carried without a reference (at most three minutes; for hours when the clock runs on an external reference and has proven steady — RX-02 from 30 Dec 2026) and ${pct(T.nc || 0, tA, 1)} were lost for want of a clock. ` +
-      'The clock is set by aircraft with a usable position of their own; when the lowest line falls to zero and stays there, GNSS interference has taken them away and the orange share grows. The counts of the aircraft begin on 21 Nov 2026.' : '';
+    const tHl = T.hl || 0;
+    $('mlc-clk-t').textContent = tA ? `In this period ${pct((T.tr || 0) - (T.hd || 0), tA)} of the attempts were made on a fitted line, ${pct((T.hd || 0) - tHl, tA, 1)} on the clock carried without a reference along its curve (at most three minutes), ` +
+      (tHl ? `${pct(tHl, tA, 1)} on the held level of a clock that has proven steady (held for ${dur(T.hm)} at the longest) ` : 'none on the held level of a steady clock ') +
+      `and ${pct(T.nc || 0, tA, 1)} were lost for want of a clock. ` +
+      'The clock is set by aircraft with a usable position of their own; when the lowest line falls to zero and stays there, no aircraft can set it — GNSS interference has taken them away, or the sky is empty. A clock on its own crystal is then lost after three minutes (the orange share); a clock on an external reference that has proven steady is held at its level for hours (the green share, from 30 Dec 2026). The counts of the aircraft begin on 21 Nov 2026.' : '';
     // 9. what became of the replies heard by three receivers (the periods that have the new counts)
     const N = S.filter(r => r.sk != null), sum = k => N.reduce((a, r) => a + (r[k] || 0), 0);
     if (N.length) {
@@ -237,6 +247,26 @@
       else ckTxt += ' The air temperature moved too little in this period to say how the drift goes with it.';
     }
     $('mlc-ck-t').textContent = ckTxt;
+    // 12b. the level of a clock that has proven steady (from 2026-12-30): r.sv = [level, newest sample (ns from the
+    //      level at the proof), proven at, the rate it could still have ns/s, minutes].  A level is counted from its
+    //      own proof, so each proof is drawn about its own median of the period.
+    const SV = S.map(r => r.sv || null), seg = {};
+    SV.forEach(v => { if (v) (seg[v[2]] = seg[v[2]] || []).push(v[0]); });
+    const med = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[Math.floor(b.length / 2)] : 0; };
+    Object.keys(seg).forEach(k => { seg[k] = med(seg[k]); });
+    const lvD = SV.map(v => v ? +(v[0] - seg[v[2]]).toFixed(1) : null), smD = SV.map(v => v && v[1] != null ? +(v[1] - seg[v[2]]).toFixed(1) : null);
+    chart('cklv', 'mlc-ck-lv', 'line', L, [
+      { label: 'level (median of the last hour of samples)', data: lvD, borderColor: C.h },
+      { label: 'sample (five minutes of three or more aircraft)', data: smD, borderColor: C.n, borderWidth: 1, pointRadius: 1.5, showLine: false }], { zero: false, y: 'ns' });
+    const lvV = lvD.filter(v => v != null), smV = smD.filter(v => v != null), lastSv = SV.filter(Boolean).slice(-1)[0];
+    if (lastSv) {
+      const H = d.hold || {}, lim = Math.min(H.max || 21600, Math.sqrt(Math.max(0, (H.limit_ns || 250) ** 2 - (H.sig_ns || 60) ** 2)) / Math.max(lastSv[3], 1e-6));
+      const dt = new Date(lastSv[2] * 1000), sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v));
+      $('mlc-lv-t').textContent = `The clock has been steady since ${dt.getUTCDate()}.${dt.getUTCMonth() + 1}. ${pad(dt.getUTCHours())}:${pad(dt.getUTCMinutes())} UTC${Object.keys(seg).length > 1 ? ' (proven anew in this period: every stretch is drawn about its own median)' : ''}. ` +
+        `In this period its level moved between ${sg(Math.min(...lvV))} and ${sg(Math.max(...lvV))} ns` + (smV.length ? `, the single samples between ${sg(Math.min(...smV))} and ${sg(Math.max(...smV))} ns` : '') +
+        `. From its samples the clock could still run at ${lastSv[3] < 0.01 ? lastSv[3].toFixed(4) : lastSv[3].toFixed(3)} ns/s at most, so its level may be held for up to ${dur(lim)} when no aircraft can set it. ` +
+        'A flat band is a clock that keeps GPS rate; a ramp would be a reference that has lost its lock, a break a restart of the receiver’s program. Where the line is missing the clock was not counted as steady.';
+    } else $('mlc-lv-t').textContent = S.length ? 'No level to show: in this period the clock has not proven steady. A clock on its own crystal drifts by tens of ns a second and is set anew by aircraft every few seconds; one on an external reference is counted as steady after about 20 minutes with three or more aircraft.' : '';
     // 13. tracks confirmed by their motion, and tracks put in doubt again
     chart('trk', 'mlc-trk', 'bar', L, [
       { label: 'confirmed', data: S.map(r => r.rs ? r.rs[0] : 0), backgroundColor: C.a },
@@ -282,11 +312,11 @@
     $('mlc-cb-t').textContent = cbT ? 'Only a reply heard by all three can give a position; one heard by two gives a time difference. What each receiver hears alone is not counted here — see the receiver’s own tab above.' : '';
     // 16. one line per day
     const DY = (d.days || []).slice().reverse();
-    $('mlc-days').innerHTML = DY.length ? '<thead><tr><th>Day (UTC)</th><th class="num" title="Hours with data">Hours</th><th class="num">Fixes</th><th class="num" title="Of the attempts (tried + lost for want of a clock)">No clock</th><th class="num" title="Of the attempts, made on the clock carried without a reference">Carried</th>' +
+    $('mlc-days').innerHTML = DY.length ? '<thead><tr><th>Day (UTC)</th><th class="num" title="Hours with data">Hours</th><th class="num">Fixes</th><th class="num" title="Of the attempts (tried + lost for want of a clock)">No clock</th><th class="num" title="Of the attempts, made on the clock carried without a reference (along its curve for up to three minutes, or on the held level of a steady clock)">Carried</th><th class="num" title="Of the attempts, made on the held level of a clock that has proven steady (from 30 Dec 2026; part of Carried)">Level held</th><th class="num" title="The longest time the level was held for a position attempt that day">Longest hold</th>' +
       '<th class="num" title="Median distance of the single fixes from the aircraft’s own positions, within 20 NM of the airport">Error ≤ 20 NM</th><th class="num">20–40 NM</th><th class="num" title="Share of the fixes inside their stated error, within 20 NM">Inside stated</th><th class="num">Unresolved</th>' +
       '<th class="num" title="Aircraft located that send no position of their own, summed over the hours (an aircraft counts once in every hour it is located)">Located without a position</th><th class="num" title="Aircraft whose broadcast position did not fit, summed over the hours">Misfits</th></tr></thead><tbody>' +
       DY.map(x => { const a = x.tr + x.nc, d0 = new Date(x.t * 1000), ie = x.ie ? [x.ie[0][0] + x.ie[1][0], x.ie[0][2] + x.ie[1][2]] : null;
-        return `<tr><td>${d0.getUTCDate()}.${d0.getUTCMonth() + 1}.</td><td class="num">${x.hours}</td><td class="num">${num(x.fx)}</td><td class="num">${pct(x.nc, a, 1)}</td><td class="num">${pct(x.hd, a, 1)}</td><td class="num">${x.e20 && x.e20[0] ? mTxt(x.e20[1]) : '—'}</td><td class="num">${x.e40 && x.e40[0] ? mTxt(x.e40[1]) : '—'}</td>` +
+        return `<tr><td>${d0.getUTCDate()}.${d0.getUTCMonth() + 1}.</td><td class="num">${x.hours}</td><td class="num">${num(x.fx)}</td><td class="num">${pct(x.nc, a, 1)}</td><td class="num">${pct(x.hd, a, 1)}</td><td class="num">${x.hl ? pct(x.hl, a, 1) : '—'}</td><td class="num">${x.hm ? dur(x.hm) : '—'}</td><td class="num">${x.e20 && x.e20[0] ? mTxt(x.e20[1]) : '—'}</td><td class="num">${x.e40 && x.e40[0] ? mTxt(x.e40[1]) : '—'}</td>` +
           `<td class="num">${ie && ie[1] >= 30 ? pct(ie[0], ie[1]) : '—'}</td><td class="num">${pct(x.am, x.fx)}</td><td class="num">${num(x.nph)}<span class="mst-dim"> ah</span></td><td class="num">${x.pc ? num(x.pc[1]) : '—'}</td></tr>`; }).join('') + '</tbody>' : '';
     $('mlc-days-t').textContent = DY.length ? 'The stored hours of the last eight days. “ah” is aircraft-hours: an aircraft located in three different hours counts three times. Columns without a value are from before 21 Nov 2026, or from a day with too few fixes.' : '';
   }
