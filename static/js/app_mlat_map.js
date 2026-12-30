@@ -662,7 +662,7 @@
     const ms = S.sus && susData && !RP.on ? susData.aircraft.find(a => a.icao === sel && a.bc && state.now - a.t <= SUS_SHOW) : null;
     el.innerHTML = `<b style="color:${o.pos ? C.pos : C.nopos}">${esc(name(sel, o))}</b> ${esc(o.typ || '')} · ${o.reg ? esc(o.reg) + ' · ' : ''}${esc(sel)} · ${lvl(p[3])}${onQnh(p[3]) != null ? ` (QNH ${Math.round(state.qnh)})` : ''}`
       + (o.sal != null ? ` · sel ${lvl(o.sal)}` : '') + (o.nrx ? ` · ${o.nrx} receivers` : '')
-      + `\nstated ±${mTxt(p[4])}` + (o.err != null ? ` · measured ${mTxt(o.err)}` : o.pos ? '' : o.np0 ? ' · sends no position, and says so (type code 0)' : ' · sends no position')
+      + `\nstated ±${mTxt(p[4])}` + (o.err != null ? ` · measured ${mTxt(o.err)}` : o.pos ? '' : o.np0 ? ' · reports position unavailable (type code 0)' : ' · sends no ADS-B position')
       + ` · ${stateOf(o)}` + (o.mm != null ? ` · motion ${Math.round(o.mm)} m/s` : '')
       + (ms ? ` · the position it broadcasts does not fit the receivers’ timing: at least ${ms.min_km} km off` : '') + '<small>tap to release</small>';
   }
@@ -679,7 +679,7 @@
       + rows.map(([k, o, d]) => {
         const p = o.last, vr = o.vr, arrow = vr == null ? '' : vr >= 300 ? '↑' : vr <= -300 ? '↓' : '', rg = repGs(o), st = stateOf(o);
         return `<tr data-k="${esc(k)}"${sel === k ? ' class="sel"' : ''}>`
-          + `<td><b style="color:${o.pos ? C.pos : C.nopos}">${esc(name(k, o))}</b> ${esc(o.typ || '')}<small>${o.reg ? esc(o.reg) + ' · ' : ''}${esc(k)} · <span${st === 'resolved' ? '' : ' class="w"'}>${st}</span>${o.pos ? '' : o.np0 ? ' · no position, says so' : ' · no position'}</small></td>`
+          + `<td><b style="color:${o.pos ? C.pos : C.nopos}">${esc(name(k, o))}</b> ${esc(o.typ || '')}<small>${o.reg ? esc(o.reg) + ' · ' : ''}${esc(k)} · <span${st === 'resolved' ? '' : ' class="w"'}>${st}</span>${o.pos ? '' : o.np0 ? ' · position unavailable (TC 0)' : ' · no ADS-B position'}</small></td>`
           + `<td class="num">${lvl(p[3])}${arrow}${S.sal && o.sal != null ? ' ' + lvl(o.sal) : ''}<small>${d == null ? '—' : d.toFixed(d < 10 ? 1 : 0) + ' NM'}</small></td>`
           + `<td class="num">${o.vel ? Math.round(o.vel[0]) : '—'}<small>${rg == null ? '—' : Math.round(rg)}</small></td>`
           + `<td class="num">±${mTxt(p[4])}<small>${mTxt(o.err)}</small></td>`
@@ -743,7 +743,7 @@
     const C = COL();
     box.innerHTML = '<table><thead><tr><th>Aircraft<small>registration · address</small></th><th class="num">From – to, UTC</th><th class="num">Points</th></tr></thead><tbody>'
       + rows.slice(0, 400).map(([f, i]) => `<tr data-i="${i}"${RP.on && sel === f.icao ? ' class="sel"' : ''}>`
-        + `<td><b style="color:${f.pos ? C.pos : C.nopos}">${esc(f.cs && f.cs !== f.icao ? f.cs : f.icao)}</b> ${esc(f.typ || '')}<small>${f.reg ? esc(f.reg) + ' · ' : ''}${esc(f.icao)}${f.pos ? '' : ' · no position'}</small></td>`
+        + `<td><b style="color:${f.pos ? C.pos : C.nopos}">${esc(f.cs && f.cs !== f.icao ? f.cs : f.icao)}</b> ${esc(f.typ || '')}<small>${f.reg ? esc(f.reg) + ' · ' : ''}${esc(f.icao)}${f.pos ? '' : ' · no ADS-B position'}</small></td>`
         + `<td class="num">${utc(f.t0).slice(0, 5)}–${utc(f.t1).slice(0, 5)}<small>${utc(f.t0, true).slice(0, -9)}</small></td><td class="num">${f.n}</td></tr>`).join('')
       + '</tbody></table>' + (rows.length > 400 ? `<div class="agn-none">The newest 400 of ${rows.length}.</div>` : '');
   }

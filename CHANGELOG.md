@@ -94,6 +94,16 @@ The picture that shows how the positions of a period were made — *The clock of
 - The phone app is unchanged (its Charts panel has the chart).
 - `t_ckw.js` (browser; the statistics answered with made-up steps; 17 of 17): off by default and nothing asked; the four shares and their values; the line in the title bar; the chart fills the window; 24 h asked and remembered; dragged; kept inside the view; resized from the corner with the mouse; minimized and restored with fresh numbers; the other theme's colours; place, size and range after a reload; another view and back; unticked. `t_steadyui.js` 25 of 25 and `t_mlext.js` 46 of 46 again.
 
+### Wording: an aircraft without a position of its own (`static/js/mlat_map.js`, `static/js/app_mlat_map.js`, `static/js/mlat_charts.js`)
+
+*no position · says so* was odd wording. The two cases are now named by what the aircraft transmits:
+- ADS-B position messages with **type code 0** (the aircraft itself reports that no position is available — the usual sign of a lost satellite position): tag **position unavailable (TC 0)**; in the info label *reports position unavailable (type code 0)*.
+- **No position messages at all**: tag **no ADS-B position** (before *no position*); in the info label *sends no ADS-B position*.
+- Where: the Traffic window and the side list of the MLAT map (also the *Flights* list, which knows only that there was no position: *no ADS-B position*), the extended info label, the phone app's fix lists and tap text; in the Charts (page and phone) the line *report position unavailable (type code 0)* (before *say so themselves*) and the sentence under it. The numbers and the rule (`np0`, `a0`) are unchanged.
+- The longer tag made the Traffic table 38 px wider than its window: the window is 890 px wide by default (was 850), and one stored at about the old width is widened once (`tc0` in `ms_mlm_trf`; a window made narrower or wider on purpose keeps its size).
+- The words on the GPS pages (*the aircraft itself says that it has no position*) are not changed.
+- `t_mlext.js` 48 of 48 (the Traffic window's two tags, the label lines), `t_tc0app.js` 4 of 4 (the phone app's lists), the stored window sizes 850 → 890, 1000 and 600 kept.
+
 ### MLAT map: the info text as an extended label, kept for the selected aircraft (`static/js/mlat_map.js`)
 
 The aircraft's info text (callsign, type, registration, address; level, receivers; expected and measured error; no position / unresolved) was a map tooltip, shown only while the mouse was on the square. Now:

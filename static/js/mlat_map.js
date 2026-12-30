@@ -631,9 +631,11 @@
                            { label: 'reported', data: pts.map(p => p[8]), borderColor: C.adsb, borderDash: [4, 3] }]);
   }
   const mTxt = v => v == null ? '—' : v >= 10000 ? (v / 1000).toFixed(0) + ' km' : v >= 1000 ? (v / 1000).toFixed(1) + ' km' : Math.round(v) + ' m';
-  // an aircraft without a position of its own; from 2026-11-22 "says so" when it sends ADS-B position messages with type code 0
-  const NOPOS = o => o.np0 ? '<span class="mlm-tag" title="Sends position messages that say “no position” (ADS-B type code 0): the aircraft itself reports that it has none">no position · says so</span>'
-                           : '<span class="mlm-tag" title="Sends no position of its own">no position</span>';
+  // an aircraft without a position of its own: one that sends ADS-B position messages with type code 0 (from 2026-11-22)
+  // reports its position unavailable; the other sends no ADS-B position messages at all (the words from 2026-12-30:
+  // before "no position · says so" and "no position")
+  const NOPOS = o => o.np0 ? '<span class="mlm-tag" title="Sends ADS-B position messages with type code 0: the aircraft itself reports that no position is available — the usual sign of a lost satellite position">position unavailable (TC 0)</span>'
+                           : '<span class="mlm-tag" title="Sends no ADS-B position messages">no ADS-B position</span>';
   // The info text of an aircraft, line by line (plain text): shown as an extended label for the selected aircraft and
   // for the one under the mouse.  The words and values of the first lines are those of the tooltip it replaces (to
   // 2026-12-30).  Added the same day, from what the Traffic window already shows: the ground speed of our own track
@@ -650,7 +652,7 @@
     if (gs != null || rg != null) out.push('GS ' + [gs != null ? `${gs} kt` : null, rg != null ? `${Math.round(rg)} kt reported` : null].filter(Boolean).join(' · '));
     out.push(`expected ±${mTxt(p[4])}`);
     if (o.err != null) out.push(`measured ${mTxt(o.err)} from its ADS-B position`);
-    else if (!o.pos) out.push(o.np0 ? 'sends no position, and says so (type code 0)' : 'sends no position');
+    else if (!o.pos) out.push(o.np0 ? 'reports position unavailable (type code 0)' : 'sends no ADS-B position');
     // the state: "unresolved" itself is said by the last line, as before
     const st = stateOf(o), mo = o.mm != null ? `motion ${Math.round(o.mm)} m/s` : null;
     const L5 = [st === 'unresolved' ? null : st, mo].filter(Boolean).join(' · ');
@@ -1078,7 +1080,7 @@
       rows.slice(0, 1500).map(([f, i]) => `<tr data-i="${i}"${RP.on && sel === f.icao ? ' class="sel"' : ''}>` +
         `<td><b style="color:${f.pos ? C.pos : C.nopos}">${esc(flName(f))}</b> ${esc(f.typ || '')}</td><td><code>${esc(f.icao)}</code></td><td>${esc(f.reg || '—')}</td>` +
         `<td class="num">${day(f.t0) === today ? '' : day(f.t0) + ' '}${utc(f.t0).slice(0, 5)}</td><td class="num">${utc(f.t1).slice(0, 5)}</td><td class="num">${len(f.t1 - f.t0)}</td><td class="num">${f.n}</td>` +
-        `<td>${f.pos ? 'broadcast' : '<span class="mlm-tag" title="Sent no position of its own">no position</span>'}</td>` +
+        `<td>${f.pos ? 'broadcast' : '<span class="mlm-tag" title="Sent no ADS-B position of its own">no ADS-B position</span>'}</td>` +
         `<td><button type="button" class="mlm-fl-go" title="Replay this aircraft alone from the start of this track (Solo is turned on)">▶ Replay</button></td></tr>`).join('') +
       (rows.length ? '' : `<tr class="mst-dim"><td colspan="${FCOLS.length + 1}">${RP.t0 == null ? (RP.got ? 'Nothing is stored for the replay yet' : 'Loading…') : 'No aircraft located in the last ' + flRange + ' h'}</td></tr>`) + '</tbody>';
   }
@@ -1132,7 +1134,7 @@
   function trfGeom() { try { return JSON.parse(lsGet(LS.trf, 'null')) || {}; } catch (_) { return {}; } }
   function trfSave() {
     const w = $('mlm-trf'), g = trfGeom(), min = w.classList.contains('min');
-    g.x = w.offsetLeft; g.y = w.offsetTop; g.min = min; g.v = 2; g.reg = 1;
+    g.x = w.offsetLeft; g.y = w.offsetTop; g.min = min; g.v = 2; g.reg = 1; g.tc0 = 1;
     if (!min && w.offsetWidth > 0) { g.w = w.offsetWidth; g.h = w.offsetHeight; }
     lsSet(LS.trf, JSON.stringify(g));
   }
@@ -1273,7 +1275,10 @@
     // the Reg column (20.11.2026) made the table a little wider than the old default: a window stored at about that
     // width is widened once, so that it does not get a sideways scroll bar from the new column
     if (g.w && !g.reg && g.w >= 780 && g.w < 850) g.w = 850;
+    // the tag "position unavailable (TC 0)" (30.12.2026) made it 38 px wider again: 890 px, by the same rule
+    if (g.w && !g.tc0 && g.w >= 780 && g.w < 890) g.w = 890;
     if (g.w) { w.style.width = g.w + 'px'; w.style.height = g.h + 'px'; }
+    else w.style.width = '890px';
     w.classList.toggle('min', !!g.min);
     let drag = null;
     hdr.addEventListener('pointerdown', e => {
