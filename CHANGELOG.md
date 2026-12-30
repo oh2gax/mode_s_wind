@@ -65,6 +65,22 @@ Whether the level is being held could be read only lower down in the Position fi
 - The receivers table and the framed line are unchanged.
 - `t_steadyui.js` now 21 of 21: the status line for a fitted line (green, above the tiles), the level held with a quiet sky, with nine aircraft and none usable, with one of nine usable, no clock (red, with the framed *No position fixes for 3 min*), a carried clock (amber), and the app's line for the held and the carried clock; dark and light theme looked at in screenshots.
 
+### MLAT map: the info text as an extended label, kept for the selected aircraft (`static/js/mlat_map.js`)
+
+The aircraft's info text (callsign, type, registration, address; level, receivers; expected and measured error; no position / unresolved) was a map tooltip, shown only while the mouse was on the square. Now:
+- **The selected aircraft keeps it** — selected by a click on the map, in the side list or in the Traffic window; a second click lets go. The aircraft under the mouse shows it as before, also beside a selected one.
+- **Drawn as an extended label** with the targets (`AtcDisplay.drawLabels`, `ext`), as the Live Map's and the Windshear map's: monospaced, on a backing with a thin frame in the aircraft's colour, with a leader line, placed clear of the other labels and of the finals; it stands in place of the aircraft's ordinary label, and is drawn also with Labels off. Dark and light theme.
+- **The words and values of the tooltip are kept** (`tipLines()`, before `tip()`): line 1 name, type, registration, address; line 2 level (with the QNH below the transition altitude) and receivers; then *expected ±…* and *measured … from its ADS-B position* (or *sends no position* / *…, and says so (type code 0)*) on a line each, and *unresolved: two positions possible* last.
+- **Three additions**, from values the Traffic window already has (no change in the engine or the API):
+  - after the level, the ground speed — *GS 182 kt ours · 180 reported* (our own track's / the one the aircraft reports; only the one there is);
+  - after the errors, the track's state with the motion check — *resolved · motion 20 m/s*, *in doubt · motion 45 m/s*, *new* (the word *unresolved* is left to the last line);
+  - only while the clock of the receiver without GPS time is not on a fitted line, what it rests on — *clock: level held 15 min* or *clock: carried 45 s* (`clockStatus()`'s state, now also in a short form). It is the state of the moment, the same for every aircraft; not shown in the replay.
+  Six lines as a rule, a seventh while the clock is held or carried, one more for an unresolved fix.
+- The aircraft under the mouse is found from the mouse position on the map's own element (`hovAt()`, within 11 px, once per frame; not over the Traffic window or the other controls), no longer from the map layers' own hover: the layers are rebuilt at every answer, and Leaflet's canvas passes on only one mouse move in 32 ms. The map tooltip remains only as the fall-back without the targets' canvas.
+- **Fixed on the way**: the first click on the map gave it the keyboard focus, and the browser then scrolled the page (by 13 px in the test window) to bring the whole map into view — under the mouse, between the press and the release, so that this click missed its aircraft when the map reached below the window. The focus is now taken without scrolling (`preventScroll`).
+- The phone app's MLAT view is unchanged.
+- `t_mlext.js` (browser; `/api/mlat/fixes` answered with four made-up aircraft; dark and light, 46 of 46): no extended label with nothing selected; under the mouse; the lines equal to the old tooltip's for an aircraft with a position, one that says it has none, and one without callsign and type; no map tooltip; gone when the mouse leaves the aircraft, the map, or goes onto the Traffic window; the first click does not scroll the page and selects; the label stays after the next answer; a second aircraft under the mouse beside it; with Labels off only the selected one's; a second click lets go; selected from the list; only our own speed for an aircraft that reports none, and no speed line without either; the clock line with the level held, with a carried clock, and none on a fitted line; an unresolved fix in doubt. `t_steadyui.js` 21 of 21 again.
+
 The user guides (Statistics, Mobile) and the MLAT study log are not changed yet: they follow with the before / after comparison after a few more nights.
 
 ---

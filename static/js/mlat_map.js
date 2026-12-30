@@ -69,6 +69,7 @@
     solo: lsGet(LS.solo, '0') === '1', sal: lsGet(LS.sal, '0') === '1', trfon: lsGet(LS.trfon, '1') === '1',
   };
   let atc = null;                             // the canvas with the squares, vectors and labels
+  let hov = null;                             // the aircraft under the mouse: its info as an extended label (from 2026-12-30)
   let gridLayer = null, gridData = null, gridT = 0, selCh = {};
   let susData = null, susT = 0;
   const SUS_SHOW = 120;                        // s: a misfit is drawn this long after it last failed the check
@@ -325,7 +326,24 @@
     if (typeof AtcDisplay !== 'undefined') {
       covLayer = AtcDisplay.canvasLayer(map, drawCov);           // under the targets' canvas
       atc = AtcDisplay.canvasLayer(map, drawTargets);
+      // From 2026-12-30 the info text is an extended label drawn with the targets, as on the Live Map and the
+      // Windshear map: always for the selected aircraft, and for the one under the mouse.  The aircraft under
+      // the mouse is found from the mouse position itself, on the map's own element: the map's layers are rebuilt
+      // at every answer, and Leaflet's canvas passes on only one mouse move in 32 ms
+      const el = map.getContainer();
+      let hq = null, raf = null;
+      el.addEventListener('mousemove', e => {
+        hq = e.target && e.target.closest && e.target.closest('.leaflet-pane') ? map.mouseEventToContainerPoint(e) : null;   // not over a control
+        if (raf) return;
+        raf = requestAnimationFrame(() => { raf = null; hovSet(hq ? hovAt(hq) : null); });
+      });
+      el.addEventListener('mouseleave', () => { hq = null; hovSet(null); });
     }
+    // The first click gives the map the keyboard focus, and the browser then scrolls the page to bring the whole map
+    // into view — under the mouse, so that this click missed its aircraft when the map reached below the window
+    // (found 2026-12-30).  The focus is taken without scrolling
+    const mc = map.getContainer(), f0 = mc.focus;
+    mc.focus = function () { try { f0.call(this, { preventScroll: true }); } catch (_) { f0.call(this); } };
     if (window.msRxMarkers) { try { window.msRxMarkers(map).addTo(map); } catch (_) { /* the receivers are optional */ } }
     L.control.scale({ imperial: false, nautic: false }).addTo(map);
     ilsShow();
@@ -457,6 +475,26 @@
       flush();
     }
   }
+  // the target under a point of the map's container (within 11 px; the nearest), or null
+  function onMap(k, o) {
+    if (!shown(k, o) || !state) return false;
+    const lp = o.last;
+    return !((lp[4] != null && lp[4] > S.exp) || state.now - lp[0] > 60);
+  }
+  function hovAt(q) {
+    let best = null, bd = 11 * 11;
+    for (const [k, o] of AC) {
+      if (!onMap(k, o)) continue;
+      const p = map.latLngToContainerPoint([o.last[1], o.last[2]]), d = (p.x - q.x) ** 2 + (p.y - q.y) ** 2;
+      if (d <= bd) { bd = d; best = k; }
+    }
+    return best;
+  }
+  function hovSet(k) {
+    if (k === hov) return;
+    hov = k;
+    if (atc) atc.redraw();
+  }
   function draw() {
     if (!map || !layer) return;
     histCheck(); histDraw();
@@ -486,7 +524,7 @@
       // the target itself is drawn on the canvas (drawTargets); this invisible disc takes the click and the hover
       const m = L.circleMarker([lp[1], lp[2]], { renderer, radius: 9, stroke: false, fillOpacity: 0 }).addTo(layer);
       m.on('click', () => pick(k, false));
-      m.bindTooltip(tip(k, o), { direction: 'top', offset: [0, -8] });
+      if (!atc) m.bindTooltip(tipLines(k, o).map((t, i) => i ? esc(t) : `<b>${esc(t)}</b>`).join('<br>'), { direction: 'top', offset: [0, -8] });   // only without the canvas
       if (!atc) L.circleMarker([lp[1], lp[2]], { renderer, radius: 4, color: col, weight: 1.5, fillOpacity: 0, interactive: false }).addTo(layer);
     }
     // misfit positions: a dotted ring where the aircraft says it is, and a dotted line to where our fix puts it
@@ -554,8 +592,12 @@
       g.setLineDash([]);
       if (!o.pos) { g.fillStyle = col; g.fillRect(p.x - 1.5, p.y - 1.5, 3, 3); }      // no position of its own: a dot inside
       if (on) { g.globalAlpha = 0.75; g.lineWidth = 1; g.strokeRect(Math.round(p.x - sz / 2 - 4) + 0.5, Math.round(p.y - sz / 2 - 4) + 0.5, sz + 8, sz + 8); g.globalAlpha = 1; }
-      if (S.lbl) items.push({ key: k, p, lines: AtcDisplay.labelLines(ac, S.sal ? 'full' : 'std', name(k, o), fl3), col, sel: on, fade: 1, alt: lp[3] });
+      // the selected aircraft and the one under the mouse: the info text as an extended label (a backing and a thin
+      // frame, placed first), in place of the ordinary label and also with Labels off (from 2026-12-30)
+      if (on || hov === k) items.push({ key: k, p, lines: tipLines(k, o), col, sel: on, fade: 1, alt: lp[3], ext: true });
+      else if (S.lbl) items.push({ key: k, p, lines: AtcDisplay.labelLines(ac, S.sal ? 'full' : 'std', name(k, o), fl3), col, sel: on, fade: 1, alt: lp[3] });
     }
+    if (hov && !items.some(it => it.key === hov)) hov = null;      // its aircraft has gone
     if (items.length) AtcDisplay.drawLabels(g, items, W, H, obst, lblPos, 12, { halo: light() ? 'rgba(255,255,255,.9)' : 'rgba(11,18,32,.9)', leader: C.adsb });
   }
   // The selected aircraft: its distance from its own ADS-B position over the trail, and our
@@ -586,11 +628,30 @@
   // an aircraft without a position of its own; from 2026-11-22 "says so" when it sends ADS-B position messages with type code 0
   const NOPOS = o => o.np0 ? '<span class="mlm-tag" title="Sends position messages that say “no position” (ADS-B type code 0): the aircraft itself reports that it has none">no position · says so</span>'
                            : '<span class="mlm-tag" title="Sends no position of its own">no position</span>';
-  function tip(k, o) {
+  // The info text of an aircraft, line by line (plain text): shown as an extended label for the selected aircraft and
+  // for the one under the mouse.  The words and values of the first lines are those of the tooltip it replaces (to
+  // 2026-12-30).  Added the same day, from what the Traffic window already shows: the ground speed of our own track
+  // and the one the aircraft reports; the track's state with the motion check (m/s between our track's motion and
+  // the reported one); and, only while the clock of the receiver without GPS time is not on a fitted line, what it
+  // rests on (level held … / carried …) — the state of the moment, the same for every aircraft
+  function tipLines(k, o) {
     const p = o.last;
-    return `<b>${esc(name(k, o))}</b> ${esc(o.typ || '')} · ${o.reg ? esc(o.reg) + ' · ' : ''}${esc(k)}<br>${lvl(p[3])}${onQnh(p[3]) != null ? ` (QNH ${Math.round(state.qnh)})` : ''} · ${o.nrx || 3} receivers<br>` +
-      `expected ±${mTxt(p[4])}${o.err != null ? ` · measured ${mTxt(o.err)} from its ADS-B position` : (o.pos ? '' : o.np0 ? ' · sends no position, and says so (type code 0)' : ' · sends no position')}` +
-      (p[6] ? '<br>unresolved: two positions possible' : '');
+    const L1 = `${name(k, o)}${o.typ ? ' ' + o.typ : ''} · ${o.reg ? o.reg + ' · ' : ''}${k}`;
+    const L2 = `${lvl(p[3])}${onQnh(p[3]) != null ? ` (QNH ${Math.round(state.qnh)})` : ''} · ${o.nrx || 3} receivers`;
+    const out = [L1, L2];
+    const gs = o.vel && o.vel[0] != null ? Math.round(o.vel[0]) : null, rg = repGs(o);
+    if (gs != null || rg != null) out.push('GS ' + (gs != null ? `${gs} kt ours` : '') + (gs != null && rg != null ? ' · ' : '') + (rg != null ? `${Math.round(rg)}${gs != null ? '' : ' kt'} reported` : ''));
+    out.push(`expected ±${mTxt(p[4])}`);
+    if (o.err != null) out.push(`measured ${mTxt(o.err)} from its ADS-B position`);
+    else if (!o.pos) out.push(o.np0 ? 'sends no position, and says so (type code 0)' : 'sends no position');
+    // the state: "unresolved" itself is said by the last line, as before
+    const st = stateOf(o), mo = o.mm != null ? `motion ${Math.round(o.mm)} m/s` : null;
+    const L5 = [st === 'unresolved' ? null : st, mo].filter(Boolean).join(' · ');
+    if (L5) out.push(L5);
+    const ck = !RP.on && state && state.receivers ? clockStatus(state) : null;
+    if (ck && ck.short) out.push('clock: ' + ck.short);
+    if (p[6]) out.push('unresolved: two positions possible');
+    return out;
   }
 
   // ── replay (from 2026-11-20) ────────────────────────────────────────────
@@ -832,9 +893,9 @@
     const cause = !rf || rf.heard < 3 ? 'quiet sky' + (rf && rf.heard ? ` (${rf.heard} aircraft heard)` : '')
       : !rf.good ? `no usable positions (${rf.heard} aircraft heard)` : `only ${rf.good} of the ${rf.heard} aircraft usable`;
     if (ck && ck.hold != null && ck.hold >= 20 && (ck.age == null || ck.age > 15)) {
-      if (ck.steady) return { cls: 'held', text: `<b>Clock:</b> level held ${clkDur(ck.hold)} · ${cause}`,
+      if (ck.steady) return { cls: 'held', short: `level held ${clkDur(ck.hold)}`, text: `<b>Clock:</b> level held ${clkDur(ck.hold)} · ${cause}`,
         title: heard + `${nm}’s clock runs on an external reference and has proven steady, so its level is held and the positions go on (for at most ${clkDur(ck.hold_max)}).` };
-      return { cls: 'carry', text: `<b>Clock:</b> carried ${ck.hold} s · ${cause}`,
+      return { cls: 'carry', short: `carried ${ck.hold} s`, text: `<b>Clock:</b> carried ${ck.hold} s · ${cause}`,
         title: heard + `${nm}’s clock is carried on along the curve of its last ten minutes, for at most ${ck.hold_max} s; the positions of this time have a wider error.` };
     }
     const m = clockMsg(d);
