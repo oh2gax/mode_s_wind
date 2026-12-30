@@ -662,7 +662,7 @@
     const ms = S.sus && susData && !RP.on ? susData.aircraft.find(a => a.icao === sel && a.bc && state.now - a.t <= SUS_SHOW) : null;
     el.innerHTML = `<b style="color:${o.pos ? C.pos : C.nopos}">${esc(name(sel, o))}</b> ${esc(o.typ || '')} · ${o.reg ? esc(o.reg) + ' · ' : ''}${esc(sel)} · ${lvl(p[3])}${onQnh(p[3]) != null ? ` (QNH ${Math.round(state.qnh)})` : ''}`
       + (o.sal != null ? ` · sel ${lvl(o.sal)}` : '') + (o.nrx ? ` · ${o.nrx} receivers` : '')
-      + `\nstated ±${mTxt(p[4])}` + (o.err != null ? ` · measured ${mTxt(o.err)}` : o.pos ? '' : o.np0 ? ' · reports position unavailable (type code 0)' : ' · sends no ADS-B position')
+      + `\nstated ±${mTxt(p[4])}` + (o.err != null ? ` · measured ${mTxt(o.err)}` : o.pos ? '' : o.np0 ? ' · reports position unavailable (TC 0)' : ' · sends no ADS-B position')
       + ` · ${stateOf(o)}` + (o.mm != null ? ` · motion ${Math.round(o.mm)} m/s` : '')
       + (ms ? ` · the position it broadcasts does not fit the receivers’ timing: at least ${ms.min_km} km off` : '') + '<small>tap to release</small>';
   }

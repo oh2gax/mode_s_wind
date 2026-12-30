@@ -634,7 +634,7 @@
   // an aircraft without a position of its own: one that sends ADS-B position messages with type code 0 (from 2026-11-22)
   // reports its position unavailable; the other sends no ADS-B position messages at all (the words from 2026-12-30:
   // before "no position · says so" and "no position")
-  const NOPOS = o => o.np0 ? '<span class="mlm-tag" title="Sends ADS-B position messages with type code 0: the aircraft itself reports that no position is available — the usual sign of a lost satellite position">position unavailable (TC 0)</span>'
+  const NOPOS = o => o.np0 ? '<span class="mlm-tag" title="Sends ADS-B position messages with type code 0 (TC 0): the aircraft itself reports that no position is available — the usual sign of a lost satellite position">position unavailable (TC 0)</span>'
                            : '<span class="mlm-tag" title="Sends no ADS-B position messages">no ADS-B position</span>';
   // The info text of an aircraft, line by line (plain text): shown as an extended label for the selected aircraft and
   // for the one under the mouse.  The words and values of the first lines are those of the tooltip it replaces (to
@@ -652,7 +652,7 @@
     if (gs != null || rg != null) out.push('GS ' + [gs != null ? `${gs} kt` : null, rg != null ? `${Math.round(rg)} kt reported` : null].filter(Boolean).join(' · '));
     out.push(`expected ±${mTxt(p[4])}`);
     if (o.err != null) out.push(`measured ${mTxt(o.err)} from its ADS-B position`);
-    else if (!o.pos) out.push(o.np0 ? 'reports position unavailable (type code 0)' : 'sends no ADS-B position');
+    else if (!o.pos) out.push(o.np0 ? 'reports position unavailable (TC 0)' : 'sends no ADS-B position');
     // the state: "unresolved" itself is said by the last line, as before
     const st = stateOf(o), mo = o.mm != null ? `motion ${Math.round(o.mm)} m/s` : null;
     const L5 = [st === 'unresolved' ? null : st, mo].filter(Boolean).join(' · ');

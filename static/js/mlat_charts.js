@@ -229,9 +229,9 @@
       { label: 'heard by three receivers', data: S.map(r => r.a3 ? r.a3[1] : null), borderColor: C.n, stepped: true },
       { label: 'located', data: S.map(r => r.a3 ? r.np : null), borderColor: C.b, stepped: true }]
       // from 2026-11-22: of those heard, the aircraft that report their position unavailable (ADS-B position messages with type code 0)
-      .concat(S.some(r => r.a0 != null) ? [{ label: 'report position unavailable (type code 0)', data: S.map(r => r.a0 != null ? r.a0 : null), borderColor: C.c, borderDash: [3, 3], stepped: true }] : []), { prec: 0, y: 'aircraft' });
+      .concat(S.some(r => r.a0 != null) ? [{ label: 'report position unavailable (TC 0)', data: S.map(r => r.a0 != null ? r.a0 : null), borderColor: C.c, borderDash: [3, 3], stepped: true }] : []), { prec: 0, y: 'aircraft' });
     $('mlc-np-t').textContent = T.a3s && T.a3s[1] ? `Over the period ${pct(T.nps, T.a3s[1])} of the aircraft without a position of their own that three receivers heard were located (counted per ${per}).` +
-      (T.a0s && T.a0s[1] ? ` ${pct(T.a0s[0], T.a0s[1])} of them reported their position unavailable: their position messages carried type code 0 — the direct sign that the aircraft has lost its satellite position.` : '') : '';
+      (T.a0s && T.a0s[1] ? ` ${pct(T.a0s[0], T.a0s[1])} of them reported their position unavailable: their position messages carried type code 0 (TC 0) — the direct sign that the aircraft has lost its satellite position.` : '') : '';
     // 12. the air temperature under the drift (the latest METAR at each step), and how the drift goes with it
     const TT = d.temp || [];
     const ttAt = t => { let v = null; for (const p of TT) { if (p[0] <= t + d.step) v = p; else break; } return v && t + d.step - v[0] <= 5400 ? v[1] : null; };
