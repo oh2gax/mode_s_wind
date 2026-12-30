@@ -96,6 +96,52 @@ CLK_HOLD_LIN   = (60.0, 20)    # else a straight line over the last 120 s: at le
 CLK_HOLD_END   = (30.0, 10, 30)   # … and, either way, in the last 30 s before the gap: this many entries with this many replies
                                   # from two or more aircraft — or one aircraft under the conditions of a one-aircraft line
                                   # (CLK1_MIN_N replies over CLK1_MIN_SPAN seconds; CLK1_ADD_NS is then added as there)
+# The steady clock (from 2026-12-30).  A counter receiver whose sample clock runs on a GPS-disciplined reference
+# (RX-02's Airspy R2 with a 10 MHz GPSDO from 29 Dec 2026, 16:54 UTC) counts at GPS rate: its offset against GPS
+# time is a constant until the decoder restarts.  Measured on the first night (604 738 references of 118 aircraft,
+# 14.8 h): one straight line through all of it has a slope of +0.0006 ns/s (2 ns an hour); all references about ONE
+# constant scatter by 71.5 ns (robust sd), as about a 26-second line; the level held from the last minutes is off
+# from the level found later by 24 / 82 ns (68 / 95 %) after one minute and by 37 / 78 ns after eight hours — no
+# growth with the gap.  The hold-over above cannot be given more time for this: its line / curve through the last
+# ten minutes has a slope that is only noise now (the same test: 64 ns after 10 min, 234 after an hour, 2 400
+# after eight).  So, for a clock that has PROVEN steady, the level is held:
+#   sample   every STEADY_STEP seconds, from the references of the last STEADY_WIN: the median over the aircraft of
+#            each aircraft's median offset (an aircraft counts with STEADY_AC_SEC seconds of references; a sample
+#            needs STEADY_MIN_AC aircraft — one aircraft with a position a little off cannot move it);
+#   proven   when the samples of the last STEADY_AVG seconds span STEADY_PROVE[0] seconds, number STEADY_PROVE[1]
+#            and nearly all lie within STEADY_TOL of each other — a rate under about 0.2 ns/s.  A free-running
+#            crystal (RX-02's own: 40-60 ns/s, 2 400 ns and more from one sample to the next) never passes;
+#   level    the median of the samples of the last STEADY_AVG seconds;
+#   used     when there is no fitted line of two or more aircraft (none, an old one, or a one-aircraft line): the
+#            level with rate zero, for up to STEADY_MAX seconds past the last reference that agreed with it.  The
+#            timing error grows with the time carried by the rate the clock could still have: the slope of the
+#            samples kept (up to STEADY_HIST seconds of them) plus twice its standard error, at least STEADY_NS_S.
+#            So the level is carried as far as the clock has shown itself steady — some 2 hours right after it is
+#            proven, the whole STEADY_MAX once an hour or two of samples lie behind it — and a clock that only just
+#            passes the proof (0.1 ns/s) is let go after about 40 minutes (CLK_MAX_SIG);
+#   dropped  when the references leave the level: in the last two minutes no aircraft agrees with it (within
+#            STEADY_DROP) and two or more aircraft are off it by the same amount — the reference signal was lost and
+#            the clock drifts — or the references are off by more than STEADY_JUMP for ten seconds — the decoder
+#            restarted and the count began anew (not used from the third such second).  It is then proven again from nothing, and until then, as for every clock that is not
+#            steady, the rules above hold as before.  ONE aircraft off the level by less than that is not the
+#            clock but the aircraft: on the first night 74 minutes had exactly one aircraft more than 300 ns off
+#            (up to 1.4 us, also among those the GPS-timed receivers had confirmed within their 400 ns), and not
+#            one minute had two aircraft off together with nobody on the level.  Its references are simply not
+#            followed — until then the engine had to take such an aircraft's line at night.
+STEADY_ON      = True
+STEADY_STEP    = 60.0
+STEADY_WIN     = 300.0
+STEADY_AC_SEC  = 20
+STEADY_MIN_AC  = 3
+STEADY_PROVE   = (1200.0, 6)
+STEADY_TOL     = 250.0    # ns
+STEADY_AVG     = 3600.0
+STEADY_DROP    = 300.0    # ns
+STEADY_JUMP    = 1e6      # ns
+STEADY_MAX     = 6 * 3600.0
+STEADY_HIST    = 6 * 3600.0
+STEADY_NS_S    = 0.002    # ns/s
+STEADY_PREFER  = False    # True: the level also in place of a fitted line of two or more aircraft (tried on the replay)
 # References checked against the GPS-timed receivers (from 2026-11-21).  The reply of a reference aircraft is also
 # stamped by the GPS-timed receivers; the difference of their stamps must fit the position the aircraft reports.
 # On the same recording the aircraft with a good reported integrity fitted within 147 ns in 90 % and 326 ns in 99 %
@@ -852,6 +898,12 @@ class Fixer:
         self._hold_fit: dict = {}                          # (bit, aircraft left out | None) → (last second, model)
         self.held: dict = {}                               # bit → (t, seconds carried, sigma ns) of the last carried use
         self._held = None                                  # seconds carried, of the line just returned (None: a fitted line)
+        # the steady clock (from 2026-12-30)
+        self.steady: dict = {}                             # bit → {"lvl", "t" last agreeing reference, "since", "n" samples, "susp"} while proven
+        self._st_s: dict = {b: deque() for b in self.cnt}  # bit → level samples (t, level ns, aircraft)
+        self._st_next: dict = {}                           # bit → the second the next sample is due
+        self._st_chk: dict = {b: deque() for b in self.cnt}   # bit → (t, ns off the level, aircraft) of the entries of the last two minutes
+        self._lvl = False                                  # the line just returned is the level of a steady clock
         self.seen: dict = {}                               # icao → [t, level] of the aircraft heard by a counter receiver and the main one
         self.pchk: dict = {}                               # icao → the position check of the last PCHK_SEC seconds
         self.susp: dict = {}                               # icao → an aircraft whose position does not fit (the page's list)
@@ -1279,8 +1331,10 @@ class Fixer:
         if hit is not None:
             if hit is False:
                 self._held = None
+                self._lvl = False
                 return None
             self._held = hit[4]
+            self._lvl = hit[5]
             if hit[4] is not None:
                 self.held[bit] = (t, hit[4], hit[3])
             return (hit[0] + hit[1] * (t - hit[2]), hit[3])
@@ -1292,6 +1346,7 @@ class Fixer:
                     pts.append(p)
         res = False
         late = False                               # fitted, but its last reference is old: the carried clock is better
+        one_ln = False                             # fitted on the references of one aircraft
         nac = len({p[2] for p in pts})
         span = max(p[0] for p in pts) - min(p[0] for p in pts) if pts else 0.0
         # several other aircraft, or one with many references over a long stretch (from 2026-11-20)
@@ -1326,6 +1381,7 @@ class Fixer:
                         and max(p[0] for p in use) - min(p[0] for p in use) >= CLK1_MIN_SPAN \
                         and (not CLK1_CONFIRMED or 2 * sum(1 for p in use if p[3]) >= len(use)):
                     res = (a, b, mt, math.hypot(max(sig, SIG_CNT_NS), CLK1_ADD_NS))
+                    one_ln = True
                 self.clk[bit] = {"t": t, "n": len(use), "ac": uac,
                                  "sig": round(sig, 1), "drift": round(b, 2)}
                 if res is False:
@@ -1338,14 +1394,21 @@ class Fixer:
                     if len(self.acc_h.clock) < 3000:
                         self.acc_h.clock.append(ck)
         held = None
-        if res is False or late:
+        # a clock proven steady (from 2026-12-30): its level, where no line of two or more aircraft is at hand
+        sm = self._steady_line(bit, t) if STEADY_ON and (res is False or late or one_ln or STEADY_PREFER) else None
+        if sm is not None:
+            if res is False or late:
+                held = sm[4]                       # carried: no reference aircraft for this reply
+            res = sm[:4]
+        elif res is False or late:
             hm = self._hold_line(bit, t, icao)
             if hm is not None:
                 res, held = hm[:4], hm[4]
         if len(self._fit_cache) > 4000:
             self._fit_cache.clear()
-        self._fit_cache[key] = False if res is False else res + (held,)
+        self._fit_cache[key] = False if res is False else res + (held, sm is not None)
         self._held = held
+        self._lvl = sm is not None
         if res is False:
             return None
         if held is not None:
@@ -1360,6 +1423,7 @@ class Fixer:
             return
         bins = self.refs[bit]
         hq, ics = self.hold[bit], self._hold_ics[bit]
+        n0 = len(hq)
         for sec in sorted(k for k in bins if done < k <= upto):
             by: dict = {}
             for p in bins[sec]:
@@ -1368,11 +1432,120 @@ class Fixer:
                 hq.append((sum(p[0] for p in v) / len(v), _med([p[1] for p in v]), len(v), ic, sum(1 for p in v if p[3])))
                 ics[ic] += 1
         self._hold_done[bit] = upto
+        if STEADY_ON:
+            self._steady_feed(bit, upto, [hq[i] for i in range(n0, len(hq))])
         while hq and upto - hq[0][0] > CLK_HOLD_KEEP:
             ic = hq.popleft()[3]
             ics[ic] -= 1
             if ics[ic] <= 0:
                 del ics[ic]
+
+    def _steady_feed(self, bit: int, upto: int, new: list) -> None:
+        """The steady clock of counter receiver bit, kept up with the entries of the seconds just finished: do the
+        references still agree with the level, is a level sample due, is the clock proven steady (STEADY_*)."""
+        st = self.steady.get(bit)
+        chk = self._st_chk[bit]
+        if st is not None and new:
+            off = False
+            for e in new:
+                dv = e[1] - st["lvl"]
+                chk.append((e[0], dv, e[3]))
+                if abs(dv) <= STEADY_DROP:
+                    if e[0] > st["t"]:
+                        st["t"] = e[0]             # a reference agrees: the level is confirmed up to here
+                else:
+                    off = True
+            while chk and upto - chk[0][0] > 120.0:
+                chk.popleft()
+            last = list(chk)[-3:]
+            st["susp"] = len(last) == 3 and all(abs(x[1]) > STEADY_JUMP for x in last)    # a new count: not used from the first seconds
+            jump = len(chk) >= 10 and all(abs(x[1]) > STEADY_JUMP for x in list(chk)[-10:])     # ten seconds of a new count
+            if off:
+                by: dict = {}
+                for _, dv, ic in chk:
+                    by.setdefault(ic, []).append(dv)
+                md = [_med(v) for v in by.values() if len(v) >= 10]
+                offs = [m for m in md if abs(m) > STEADY_DROP]
+                if jump or (offs and len(offs) == len(md) and (
+                        max(abs(m) for m in offs) > STEADY_JUMP
+                        or (len(offs) >= 2 and max(offs) - min(offs) <= STEADY_DROP))):
+                    # nobody on the level, and a new count or several aircraft off alike: the clock has moved
+                    self.steady.pop(bit, None)
+                    self._st_s[bit].clear()
+                    chk.clear()
+                    self.c["steady_drop"] += 1
+                    log.info("MLAT: the clock of %s has left its level (%s) — proving it steady again", self.names.get(bit, bit),
+                             "a new count" if jump or max(abs(m) for m in offs) > STEADY_JUMP else "%d aircraft off by about %d ns" % (len(offs), int(_med(offs))))
+                    st = None
+        if upto < self._st_next.get(bit, 0):
+            return
+        self._st_next[bit] = upto + STEADY_STEP
+        by: dict = {}
+        for e in reversed(self.hold[bit]):
+            if upto - e[0] > STEADY_WIN:
+                break
+            by.setdefault(e[3], []).append(e[1])
+        meds = [_med(v) for v in by.values() if len(v) >= STEADY_AC_SEC]
+        if len(meds) < STEADY_MIN_AC:
+            return
+        lv = _med(meds)
+        if st is not None and abs(lv - st["lvl"]) > STEADY_DROP:
+            return                                 # a sample off the level does not move it (the check above decides)
+        s = self._st_s[bit]
+        if st is None and s and abs(lv - s[-1][1]) > STEADY_JUMP:
+            s.clear()                              # a new count: the samples of the old one prove nothing
+        s.append((float(upto), lv, len(meds)))
+        # samples behind the level: the last STEADY_AVG seconds; kept for the rate: STEADY_HIST while steady
+        while s[-1][0] - s[0][0] > (STEADY_HIST if st is not None else STEADY_AVG):
+            s.popleft()
+        rc = [x for x in s if s[-1][0] - x[0] <= STEADY_AVG]
+        mid = _med([x[1] for x in rc])
+        if st is not None:
+            st["lvl"], st["n"], st["r"] = mid, len(rc), self._steady_rate(s)
+            return
+        near = [x for x in s if abs(x[1] - mid) <= STEADY_TOL / 2.0]
+        if len(near) >= STEADY_PROVE[1] and near[-1][0] - near[0][0] >= STEADY_PROVE[0] and 20 * len(near) >= 17 * len(s):
+            self.steady[bit] = {"lvl": _med([x[1] for x in near]), "t": float(upto), "since": float(upto), "n": len(near), "susp": False,
+                                "r": self._steady_rate(near)}
+            chk.clear()
+            # only the samples on the level stay (a restart of the count within the last hour left others, far off —
+            # in the rate they would make the clock look unsteady for good)
+            s.clear()
+            s.extend(near)
+            self.c["steady_on"] += 1
+            log.info("MLAT: the clock of %s is steady (%d level samples over %d min within %d ns) — its level is held "
+                     "when no reference aircraft is heard", self.names.get(bit, bit), len(near),
+                     int((near[-1][0] - near[0][0]) / 60), int(max(x[1] for x in near) - min(x[1] for x in near)))
+
+    def _steady_line(self, bit: int, t: float):
+        """The level of a clock proven steady at t: (offset, 0, t, sigma, seconds since the last agreeing reference),
+        or None — not proven, its newest references disagree, or carried for more than STEADY_MAX."""
+        st = self.steady.get(bit)
+        if st is None or st["susp"]:
+            return None
+        g = max(0.0, t - st["t"])
+        if g > STEADY_MAX:
+            return None
+        sig = math.hypot(SIG_CNT_NS, st["r"] * g)
+        if sig > CLK_MAX_SIG:
+            return None
+        return (st["lvl"], 0.0, t, sig, g)
+
+    @staticmethod
+    def _steady_rate(smp) -> float:
+        """The rate (ns/s) the clock behind these level samples could still have: |slope| + twice its standard
+        error, at least STEADY_NS_S."""
+        n = len(smp)
+        if n < 3:
+            return 1.0
+        mt = sum(x[0] for x in smp) / n
+        ml = sum(x[1] for x in smp) / n
+        sxx = sum((x[0] - mt) ** 2 for x in smp)
+        if sxx <= 0:
+            return 1.0
+        b = sum((x[0] - mt) * (x[1] - ml) for x in smp) / sxx
+        rs = sum((x[1] - ml - b * (x[0] - mt)) ** 2 for x in smp) / max(1, n - 2)
+        return max(STEADY_NS_S, abs(b) + 2.0 * math.sqrt(rs / sxx))
 
     def _hold_line(self, bit: int, t: float, icao: str):
         """The carried clock of counter receiver bit at t: (offset at t, slope, t, sigma, seconds carried) or None.
@@ -1988,6 +2161,15 @@ class Fixer:
             if hd is not None and now - hd[0] <= DELAY + 6.0:
                 out = dict(out or {"t": hd[0], "n": 0, "ac": 0, "sig": None, "drift": None, "age": None},
                            hold=round(hd[1]), hold_sig=round(hd[2]), hold_max=int(CLK_HOLD_MAX))
+            # the steady clock (from 2026-12-30): proven since …, level from n samples, seconds since a reference agreed
+            st = self.steady.get(b)
+            if st is not None:
+                out = dict(out or {"t": st["t"], "n": 0, "ac": 0, "sig": None, "drift": None, "age": None},
+                           steady={"since": round(st["since"]), "n": st["n"], "ref_age": round(max(0.0, now - st["t"])),
+                                   "max": int(min(STEADY_MAX, math.sqrt(max(0.0, CLK_MAX_SIG ** 2 - SIG_CNT_NS ** 2)) / st["r"])),
+                                   "rate": round(st["r"], 4), "susp": bool(st["susp"])})
+                if out.get("hold") is not None:
+                    out["hold_max"] = out["steady"]["max"]
             return out
         return {
             "on": True, "now": round(now, 1), "delay": DELAY, "keep": KEEP_SEC,

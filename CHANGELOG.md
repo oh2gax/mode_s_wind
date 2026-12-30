@@ -8,6 +8,49 @@ This file keeps the technical detail of every change; `doc/whats_new.md` is its 
 
 ---
 
+## v.30122026 — 2026-12-30 (MLAT: the steady clock — RX-02 on a GPS-disciplined 10 MHz reference, its clock level held for hours when no reference aircraft is heard)
+
+### RX-02 on an external reference
+
+From 29 Dec 2026, 16:54 UTC, RX-02's Airspy R2 takes its sample clock from a GPS-disciplined 10 MHz reference (a Leo Bodnar LBE-1420 on the clock input). The Airspy takes the external reference only at power-up: connected to the running unit at about 15:40 UTC it changed nothing (the rate stayed near 49 ns/s); after a power cycle the rate was −1.5 … +0.9 ns/s in the first minutes.
+
+**The first night** (16:54 UTC – 30 Dec 07:40 UTC, 14.8 h; the stored minute records and a replay of the raw hours with every clock reference kept: 604 738 references of 118 aircraft):
+- Rate of the fitted lines: median −0.08 ns/s, |rate| median 0.48 ns/s (the fit's own noise); the day before +53 … +55 ns/s. Spread of the line 60.0 ns, unchanged — the reference fixes the rate, not the resolution of the stamps.
+- No restart and no step of the counter. One straight line through the whole night has a slope of +0.0006 ns/s (2 ns an hour, 6 parts in 10^13); **all references about one constant scatter by 71.5 ns** (robust sd), as about a 26-second line. The night before, the rate moved from 56 to 50 ns/s.
+- **The level held from the last minutes** against the level found later (minutes with three or more aircraft), 68 / 95 %: 24 / 82 ns after one minute, 31 / 76 after ten, 33 / 62 after an hour, 59 / 108 after two, 37 / 78 after eight — no growth with the gap.
+- The hold-over of 21 Nov could not simply be given more time: a line through the last ten minutes, extended, is off by 64 ns after ten minutes, 234 after an hour and 2 400 after eight — its slope is only noise on this clock.
+- Under the rules so far the night lost 26 % of its position attempts for want of a clock (108 093 of 418 093 in the live records; 16 % the night before): 18 stretches of more than three minutes without a reference, 309 of 887 minutes, the longest 89 minutes.
+- At night single aircraft are off the level: 74 minutes had exactly one aircraft more than 300 ns off (up to 1.4 µs, also among those the GPS-timed receivers had confirmed within their 400 ns); no minute had two aircraft off together with nobody on the level.
+
+### The steady clock (`collector/mlat_fix.py`: `STEADY_*`, `_steady_feed()`, `_steady_line()`, `_steady_rate()`)
+
+For a counter receiver whose clock has **proven** steady, the level is held; nothing is configured, and a clock that is not steady is treated exactly as before.
+- **Sample**: every 60 s, from the references of the last 5 minutes — the median over the aircraft of each aircraft's median offset (an aircraft counts with 20 seconds of references, a sample needs three aircraft).
+- **Proven**: six or more samples of the last hour, over at least 20 minutes, 85 % of them within ±125 ns of their median — a rate under about 0.2 ns/s. A free-running crystal (40–60 ns/s) never passes. After a new count (a sample more than 1 ms from the one before) the proof starts afresh.
+- **Level**: the median of the samples of the last hour.
+- **Used** where there is no fitted line of two or more aircraft — none, one whose last reference is more than 8 s old, or a one-aircraft line: the level with rate zero, for up to **6 hours** (`STEADY_MAX`) past the last reference that agreed with it. The timing error is 60 ns and grows with the time carried by the rate the clock could still have: the slope of the samples kept (up to six hours of them) plus twice its standard error, at least 0.002 ns/s. So the level is carried as far as the clock has shown itself steady — on the first night the bound was 0.04 ns/s at the proof, 0.004 ns/s three quarters of an hour later — and a clock that only just passes the proof (0.05 ns/s) is let go after about 80 minutes (`CLK_MAX_SIG`).
+- **Dropped** when the references leave the level: nobody within 300 ns of it for two minutes and two or more aircraft off it by the same amount (the reference signal lost, the clock drifting), or ten seconds of references more than 1 ms off (the decoder restarted and its count began anew; not used from the third such second). **One** aircraft off the level is the aircraft, not the clock: its references are not followed, where the engine until now had to take such an aircraft's line at night.
+- What it cannot see: a reference that quietly loses its GPS lock while **no** aircraft is heard. The growing timing error and the six-hour limit are the cushion; the first references afterwards show it.
+- Counted as before: an attempt on the level without a usable line is *carried* (`hd`), one for which no clock could be had *no clock* (`nc`). The state for the page has `clock.steady` = {since, n, ref_age, max, rate, susp}, and `hold_max` is the level's own limit.
+- Two variants were replayed and not taken: the level also in place of a line of several aircraft (`STEADY_PREFER`; shown positions no better: p90 335 m against 306 m), and a drop rule that followed any references off the level (the single aircraft of the night dropped the clock twice: no-clock 74 121 instead of 4 035).
+
+**Replayed** (`rep_st.py`, the raw hours through the changed engine; errors against the aircraft's own positions with NIC ≥ 7 and NACp ≥ 8):
+- **The first night** (29 Dec 17 UTC – 30 Dec 07:40): attempts without a clock 108 656 (26.2 %) → 2 350 (0.6 %, all in the 27 minutes before the proof at 17:20:57); fixes 245 678 → 317 278 (+29 %); 120 181 attempts on the carried level. Shown resolved positions 28 699 → 36 764, median error 55 → 52 m, 90 % within 321 → 302 m, more than 1 km off 1.66 → 1.42 %. Those on the carried level (8 595; 4 423 with a position to compare): median 48 m, 90 % within 248 m, 0.34 % more than 1 km off.
+- **Every aircraft's own position hidden from the engine from 20:00 UTC** (so that the references stop and all positions can be compared): the present engine makes its last fix at 20:03; the new one goes on to 02:00, the six-hour limit — resolved positions by the time carried, median error / 90 %: up to 3 min 36 / 114 m, 10–30 min 70 / 330 m, 1–2 h 49 / 323 m, 2–3 h 45 / 200 m, 3–4 h 44 / 118 m, 4–5 h 30 / 122 m, 5–6 h 125 / 262 m (19 positions of 3 aircraft); within 20 NM 24–45 m up to five hours.
+- **The night before, on the own oscillator** (28 Dec 16 UTC – 29 Dec 08): never proven, every counter and all 52 503 shown positions identical to the present engine's.
+- `t_steady.py` (the rules on made-up references, 17 of 17): proven after 22 minutes; 50 ns/s and 0.3 ns/s never; 0.05 ns/s proven but carried only 81 minutes; six hours and no longer; one aircraft 800 ns off for ten minutes changes nothing and does not count as agreeing; two aircraft off alike → dropped after two minutes; a new count → not used after 3 s, dropped after 10 s, proven again at the new level in 24 minutes; two aircraft off by different amounts, or one off beside two on the level → stays; two aircraft do not prove a clock.
+
+### The page (`static/js/mlat_map.js`, `static/js/app_mlat_map.js`, `static/js/mlat_charts.js`)
+
+- **Receivers table of the Position fixes window** (MLAT tab's Map view, and the phone app's MLAT view): a fitted line of a steady clock ends with *steady* (tooltip: proven steady, its level from n samples of the last hour, held for up to …, when a reference last agreed). While the level is carried: *level held 15 min without a reference · ±61 ns · steady*, without the warning colour — it is the normal state of a quiet night. A clock that is not steady reads as before (*carried 45 s without a reference*, warning colour).
+- **The framed line under the table**: *RX-02's clock is steady and its level is held: 15 min without a reference aircraft (limit 6 h). The fixes go on …*; durations in s, min or h (`clkDur()`). Before: *is being carried: N s … (limit 180 s)*, which stays for a clock that is not steady.
+- **Charts, the clock through the period**: the text names the longer carrying. The bars need no change: the red *no clock* share shrinks and *on the carried clock* grows.
+- `t_steadyui.js` (browser, the engine's state made up, the page code real; 13 of 13): the table and the framed line for a fitted line, a steady line, the level held for 15 minutes, 3 hours and under a shorter limit, and for a clock that is not steady, on the Statistics page and in the phone app.
+
+The user guides (Statistics, Mobile) and the MLAT study log are not changed yet: they follow with the before / after comparison after a few more nights.
+
+---
+
 ## v.29122026 — 2026-12-29 (Sounding page, Climate: a day or a span of days picked on the year panel and drawn against the normal; Windshear page and the phone app: the runway in use along the top of every chart; Windshear page: a short map bar with a Settings window, More → Heights, the full-width chart ends beside the open Approach History, Wind TW shows values at the three heights and Heights works in it; the Sounding guide 3.19, the Windshear guide 2.65, the Mobile guide 2.04)
 
 ### Climate: a day or a storm against the normal (`web/api/climate.py`, `web/app.py`, `static/js/sndclim.js`, `static/js/sounding.js`, `web/templates/sounding.html`)

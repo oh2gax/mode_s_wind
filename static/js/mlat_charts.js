@@ -180,7 +180,7 @@
       { label: 'send a position', data: rf(1), borderColor: C.b, stepped: true },
       { label: 'usable to set the clock', data: rf(2), borderColor: C.a, stepped: true }], { prec: 0, xt: 14, y: 'aircraft' });
     const tA = (T.tr || 0) + (T.nc || 0);
-    $('mlc-clk-t').textContent = tA ? `In this period ${pct((T.tr || 0) - (T.hd || 0), tA)} of the attempts were made on a fitted line, ${pct(T.hd || 0, tA, 1)} on the clock carried without a reference (at most three minutes) and ${pct(T.nc || 0, tA, 1)} were lost for want of a clock. ` +
+    $('mlc-clk-t').textContent = tA ? `In this period ${pct((T.tr || 0) - (T.hd || 0), tA)} of the attempts were made on a fitted line, ${pct(T.hd || 0, tA, 1)} on the clock carried without a reference (at most three minutes; for hours when the clock runs on an external reference and has proven steady — RX-02 from 30 Dec 2026) and ${pct(T.nc || 0, tA, 1)} were lost for want of a clock. ` +
       'The clock is set by aircraft with a usable position of their own; when the lowest line falls to zero and stays there, GNSS interference has taken them away and the orange share grows. The counts of the aircraft begin on 21 Nov 2026.' : '';
     // 9. what became of the replies heard by three receivers (the periods that have the new counts)
     const N = S.filter(r => r.sk != null), sum = k => N.reduce((a, r) => a + (r[k] || 0), 0);

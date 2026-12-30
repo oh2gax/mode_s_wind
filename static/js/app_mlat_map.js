@@ -715,9 +715,10 @@
       if (!r.site) s = `<span class="w">no antenna position${r.why ? ' (' + esc(r.why) + ')' : ''}</span>`;
       else if (r.gps) s = ref && r.bit === ref.bit ? 'time reference' : `constant ${r.bias > 0 ? '+' : ''}${r.bias} ns` + (r.bias_ac ? ` · from ${r.bias_ac} aircraft, 10 min` : '');
       else if (!r.clock) s = '<span class="w">no clock line yet</span>';
+      else if (r.clock.steady && r.clock.hold != null && (r.clock.age == null || r.clock.age > 15)) s = `level held ${clkDur(r.clock.hold)} without a reference · ±${r.clock.hold_sig} ns · steady`;   // from 2026-12-30
       else if (r.clock.hold != null && (r.clock.age == null || r.clock.age > 15)) s = `<span class="w">carried ${r.clock.hold} s without a reference · ±${r.clock.hold_sig} ns</span>`;
       else s = `line from ${r.clock.n} replies of ${r.clock.ac} aircraft` + (r.clock.ac === 1 && !r.clock.weak ? ' (one reference)' : '')
-        + ` · ±${r.clock.sig} ns · drift ${(r.clock.drift / 1000).toFixed(3)} ppm`
+        + ` · ±${r.clock.sig} ns · drift ${(r.clock.drift / 1000).toFixed(3)} ppm` + (r.clock.steady ? ' · steady' : '')
         + (r.clock.weak ? ' · <span class="w">too weak for a fix</span>' : '')
         + (r.clock.age > 30 ? ` · <span class="w">no reference for ${Math.round(r.clock.age)} s</span>` : '');
       return `<tr><td>${esc(String(r.id).replace(/^MODES-/, ''))}</td><td>${r.gps ? 'GPS' : 'counter'}</td><td class="aml-wrap">${s}</td></tr>`;
@@ -770,6 +771,8 @@
     fxHist.push({ t: d.now, fix: c.fix, nc: c.no_clock });
     while (fxHist.length && d.now - fxHist[0].t > 40) fxHist.shift();
   }
+  // a stretch of seconds in words: 45 s, 12 min, 2.5 h (from 2026-12-30, the steady clock is carried for hours)
+  const clkDur = s => s < 120 ? `${Math.round(s)} s` : s < 7200 ? `${Math.round(s / 60)} min` : `${+(s / 3600).toFixed(1)} h`;
   function clockMsg(d) {
     if (!d || !d.on) return null;
     const c0 = d.counters || {}, old = fxHist.find(h => d.now - h.t >= 12);
@@ -784,6 +787,9 @@
     const ref = (d.receivers || []).find(r => r.gps), rn = ref ? esc(String(ref.id).replace(/^MODES-/, '')) : 'the time reference';
     const title = rf ? `In the last ${rf.sec} seconds ${rf.heard} aircraft were heard by ${nm} and ${rn} together; ${rf.pos} of them broadcast a position, ${rf.good} with an accuracy and integrity that lets it set the clock (NACp 8 or better and NIC 6 or better, and only when the GPS-timed receivers confirm the position)` : '';
     if (ck && ck.hold != null && ck.hold >= 20 && (ck.age == null || ck.age > 15)) {   // carried for all, not for one aircraft
+      // from 2026-12-30: a clock on an external reference that has proven steady is held at its level, for hours
+      if (ck.steady) return { cls: 'hold', title, html: `<b>${nm}’s clock is steady and its level is held:</b> ${clkDur(ck.hold)} without a reference aircraft (limit ${clkDur(ck.hold_max)}). The fixes go on` +
+        (rf && rf.heard ? ` — ${rf.good} of the ${rf.heard} aircraft it hears send${rf.good === 1 ? 's' : ''} a usable position.` : '.') };
       return { cls: 'hold', title, html: `<b>${nm}’s clock is being carried:</b> ${ck.hold} s without a reference aircraft (limit ${ck.hold_max} s). The fixes go on with a wider error` +
         (rf && rf.heard ? ` — ${rf.good} of the ${rf.heard} aircraft it hears send${rf.good === 1 ? 's' : ''} a usable position.` : '.') };
     }

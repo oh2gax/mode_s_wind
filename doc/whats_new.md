@@ -4,6 +4,15 @@ Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY) and lists what is **New**, what has **Changed** and what is **Fixed**,
 one line each, as things stand at the end of that day. The technical history is in CHANGELOG.md.
 
+## v.30122026 — Own positions through the quiet hours: RX-02's clock on a GPS reference
+
+**New**
+- RX-02's receiver now runs on a **GPS-disciplined 10 MHz reference** (from the evening of 29 Dec). Its clock no longer drifts: over the first night it stayed within the measuring noise for nearly 15 hours.
+- MLAT: a clock that has proven steady is **held at its level when no reference aircraft is heard**, for up to six hours instead of three minutes. On the first night the share of position attempts lost for want of a clock fell from 26 % to under 1 %, with 29 % more positions, as accurate as the others.
+
+**Changed**
+- MLAT tab and the phone app: the receivers table says *steady* for such a clock and *level held 15 min without a reference* while it is carried; the framed line under the table says the same, in minutes and hours.
+
 ## v.29122026 — Climate: a day or a storm against the normal; the runway in use on every Windshear chart; a short map bar with a Settings window; more values in Wind TW
 
 **New**
