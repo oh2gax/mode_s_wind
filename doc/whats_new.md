@@ -4,6 +4,21 @@ Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY) and lists what is **New**, what has **Changed** and what is **Fixed**,
 one line each, as things stand at the end of that day. The technical history is in CHANGELOG.md.
 
+## v.31122026 — MLAT: the first night on the held clock; restarts marked on the clock charts; the hold limit in words, a Type column, tidier labels
+
+**New**
+- MLAT: the **first whole night on the held clock** (30–31 Dec). From the evening's proof to the morning no position attempt was lost for want of RX-02's clock (the night before: 26 %), with a quarter more positions; in the three quietest hours, where there would have been none, about 10 000.
+- MLAT clock charts (Charts view, phone app, the map's Clock chart window): a **mark at each restart of the service**, named in the tooltip. A restart loses the proof that RX-02's clock is steady, so a stretch of *no clock* after it explains itself.
+
+**Changed**
+- MLAT tab and the phone app: the receivers table says **how long a steady clock can be held** — *steady · holds up to 6 h* — and the status line counts against it: *Clock: level held 15 min of 6 h*.
+- MLAT tab, Traffic window: the aircraft **type has its own column**, so callsigns and types stand in line (also in the *Flights* list).
+
+**Fixed**
+- MLAT tab and the phone app: an aircraft that had **stopped sending positions** (orange) showed only *measured 2.7 km from its ADS-B position*, an older value. The label now says *sends no ADS-B position* (or *reports position unavailable (TC 0)*) and marks the value as *measured … earlier*; in the lists it is dimmed.
+- MLAT tab and the phone app: the **receivers' markers** and names lay over an aircraft's label; they are now under it, and labels keep clear of them.
+- MLAT tab, map: the **Traffic and Clock chart windows forgot their place** when the page was closed or reloaded while another view (Charts, Recorder) was showing, and opened in the top left corner. They now keep it.
+
 ## v.30122026 — Own positions through the quiet hours: RX-02's clock on a GPS reference
 
 **New**

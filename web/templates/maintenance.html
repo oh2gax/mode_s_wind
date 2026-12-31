@@ -51,6 +51,22 @@
       </div>
     </div>
 
+    <!-- ── Service starts (collector/starts.py, 2026-12-31) ─────────────── -->
+    <div class="maint-section">
+      <div class="maint-section-hdr">
+        <span class="maint-section-title">Service Starts</span>
+        <span class="maint-section-note">Every start of MODE-S Wind on this machine, newest first — and what restarted it</span>
+        <button id="starts-refresh-btn" class="maint-btn maint-btn-sm">Refresh</button>
+      </div>
+      <div class="maint-stats-grid">
+        <div class="maint-stat-row maint-stat-hdr" style="grid-template-columns: 170px 90px 110px 1fr">
+          <span>Started (UTC)</span><span>Down</span><span>By</span><span>Detail</span>
+        </div>
+        <div id="starts-list"><div class="maint-stat-row" style="grid-template-columns: 170px 90px 110px 1fr"><span>—</span></div></div>
+        <div class="maint-hint" id="starts-hint" style="padding: 0.3rem 1rem"></div>
+      </div>
+    </div>
+
     <!-- ── Web users (web/users.py) ────────────────────────────────────── -->
     <div class="maint-section">
       <div class="maint-section-hdr">

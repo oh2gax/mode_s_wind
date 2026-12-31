@@ -106,6 +106,8 @@ PYEOF
             local since
             since="$(date '+%Y-%m-%d %H:%M:%S')"
             say "Restarting $SERVICE"
+            # a mark for the service's list of starts (Maintenance page, from 2026-12-31): this restart is a deploy
+            printf '%s %s\n' "$(date +%s)" "$(git rev-parse --short HEAD 2>/dev/null)" > data/archive/deploy_marker 2>/dev/null || true
             sudo systemctl restart "$SERVICE" || fail "systemctl restart failed"
             sleep 10
             if systemctl is-active --quiet "$SERVICE"; then

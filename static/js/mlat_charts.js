@@ -92,17 +92,49 @@
     timer = setTimeout(poll, POLL);
   }
 
+  // ── the starts of the service on a chart (from 2026-12-31) ───────────────────────────────────────────────
+  // A restart loses what the engine holds in memory — above all the proof that the clock is steady, which then
+  // takes some twenty minutes of three reference aircraft.  The server gives the times of its starts in the period
+  // (d.starts); each is drawn as a thin dashed line with a small mark on top at the step it fell in, and named in
+  // the tooltip of that step — so that a block of "no clock" after it explains itself.
+  const startMarks = (starts, rows, step) => {
+    const out = [];
+    (starts || []).forEach(t => {
+      const i = rows.findIndex(r => r.t + step > t);
+      if (i >= 0 && rows[i].t - t < 3 * step) { const d = new Date(t * 1000), p2 = n => String(n).padStart(2, '0'); out.push({ i, txt: `service restarted ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())} UTC` }); }
+    });
+    return out;
+  };
+  const MARKS = { id: 'mlatStartMarks',
+    afterDatasetsDraw(ch) {
+      const mk = ch.$marks || [], a = ch.chartArea, x = ch.scales.x;
+      if (!mk.length || !a || !x) return;
+      // dark on light and light on dark, each over a wider line of the other — the bars of a full plot are of every colour
+      const lt = document.documentElement.getAttribute('data-theme') === 'light', ink = lt ? '#0f172a' : '#f8fafc', halo = lt ? 'rgba(255,255,255,.9)' : 'rgba(2,6,23,.9)';
+      const g = ch.ctx; g.save();
+      mk.forEach(m => {
+        const px = Math.round(x.getPixelForValue(m.i)) + 0.5;
+        if (px < a.left - 1 || px > a.right + 1) return;
+        g.setLineDash([]); g.strokeStyle = halo; g.lineWidth = 3.5; g.beginPath(); g.moveTo(px, a.top); g.lineTo(px, a.bottom); g.stroke();
+        g.setLineDash([4, 3]); g.strokeStyle = ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(px, a.top); g.lineTo(px, a.bottom); g.stroke();
+        g.setLineDash([]); g.beginPath(); g.moveTo(px - 5.5, a.top - 3); g.lineTo(px + 5.5, a.top - 3); g.lineTo(px, a.top + 6); g.closePath();
+        g.fillStyle = ink; g.strokeStyle = halo; g.lineWidth = 1.5; g.fill(); g.stroke();
+      });
+      g.restore();
+    } };
+  const markFooter = ch => items => { const i = items && items.length ? items[0].dataIndex : -1; return (ch.$marks || []).filter(m => m.i === i).map(m => m.txt + ' — a steady clock is proven again after it'); };
   function chart(key, id, type, labels, datasets, opt = {}) {
     const C = COL();
     const cfg = { type, data: { labels, datasets: datasets.map(d => Object.assign(type === 'line' ? { borderWidth: 2, pointRadius: 0, tension: 0, spanGaps: false } : { borderWidth: 0, borderRadius: 2 }, d)) },
       options: { animation: false, responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
         plugins: { legend: { display: datasets.length > 1, labels: { color: C.txt, boxWidth: 14, font: { size: 10.5 }, filter: it => !!it.text } },
-                   tooltip: { callbacks: opt.tip ? { label: opt.tip } : {} } },
+                   tooltip: { callbacks: Object.assign(opt.tip ? { label: opt.tip } : {}, opt.marks ? { footer: items => markFooter(CH[key] || {})(items) } : {}) } },
         scales: { x: { stacked: !!opt.stacked, grid: { display: false }, ticks: { color: C.txt, maxRotation: 0, autoSkip: true, maxTicksLimit: PHONE ? Math.min(opt.xt || 10, 6) : opt.xt || 10, font: { size: 10 } } },
                   y: { stacked: !!opt.stacked, beginAtZero: opt.zero !== false, grid: { color: GRID }, ticks: { color: C.txt, font: { size: 10 }, precision: opt.prec },
                        title: { display: !!opt.y, text: opt.y, color: C.txt, font: { size: 10 } }, suggestedMax: opt.smax, max: opt.max } } } };
-    if (CH[key]) { CH[key].data = cfg.data; CH[key].options = cfg.options; CH[key].update('none'); }
-    else CH[key] = new Chart($(id), cfg);
+    if (opt.marks) cfg.plugins = [MARKS];
+    if (CH[key]) { CH[key].$marks = opt.marks || []; CH[key].$markCol = C.txt; CH[key].data = cfg.data; CH[key].options = cfg.options; CH[key].update('none'); }
+    else { CH[key] = new Chart($(id), cfg); CH[key].$marks = opt.marks || []; CH[key].$markCol = C.txt; CH[key].update('none'); }
   }
 
   function render(d) {
@@ -178,7 +210,7 @@
       // clock that has proven steady (r.hl; part of r.hd)
       { label: 'carried, up to 3 min', data: S.map(r => sh((r.hd || 0) - (r.hl || 0), r)), backgroundColor: C.c },
       { label: 'level held (steady clock)', data: S.map(r => sh(r.hl || 0, r)), backgroundColor: C.h },
-      { label: 'no clock', data: S.map(r => sh(r.nc || 0, r)), backgroundColor: C.b }], { stacked: true, y: '% of the attempts', xt: 14, max: 100 });
+      { label: 'no clock', data: S.map(r => sh(r.nc || 0, r)), backgroundColor: C.b }], { stacked: true, y: '% of the attempts', xt: 14, max: 100, marks: startMarks(d.starts, S, d.step || 60) });
     // … and the longest time the level was held in each step
     chart('hm', 'mlc-hm', 'bar', L, [{ label: 'longest hold, min', data: S.map(r => r.hm ? +(r.hm / 60).toFixed(1) : null), backgroundColor: C.h }], { xt: 14, y: 'min' });
     const rf = i => S.map(r => r.rf ? r.rf[i] : null);
@@ -257,7 +289,7 @@
     const lvD = SV.map(v => v ? +(v[0] - seg[v[2]]).toFixed(1) : null), smD = SV.map(v => v && v[1] != null ? +(v[1] - seg[v[2]]).toFixed(1) : null);
     chart('cklv', 'mlc-ck-lv', 'line', L, [
       { label: 'level (median of the last hour of samples)', data: lvD, borderColor: C.h },
-      { label: 'sample (five minutes of three or more aircraft)', data: smD, borderColor: C.n, borderWidth: 1, pointRadius: 1.5, showLine: false }], { zero: false, y: 'ns' });
+      { label: 'sample (five minutes of three or more aircraft)', data: smD, borderColor: C.n, borderWidth: 1, pointRadius: 1.5, showLine: false }], { zero: false, y: 'ns', marks: startMarks(d.starts, S, d.step || 60) });
     const lvV = lvD.filter(v => v != null), smV = smD.filter(v => v != null), lastSv = SV.filter(Boolean).slice(-1)[0];
     if (lastSv) {
       const H = d.hold || {}, lim = Math.min(H.max || 21600, Math.sqrt(Math.max(0, (H.limit_ns || 250) ** 2 - (H.sig_ns || 60) ** 2)) / Math.max(lastSv[3], 1e-6));

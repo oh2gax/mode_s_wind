@@ -369,6 +369,8 @@ What it does, in this order:
 6. Compiles the changed Python files; when one does not compile, it goes back to the previous version at once and restarts nothing.
 7. `sudo systemctl restart modes-wind` (`--service NAME` or `MODES_SERVICE` for another name) and shows the first log lines, with a warning when error lines appear.
 
+Just before the restart the script leaves a mark (`data/archive/deploy_marker`, from 31 Dec 2026): the service's list of starts on the Maintenance page then names this start a *deploy*.
+
 `-y` answers yes to the questions. The previous version and the backup are recorded in `data/archive/update_state.txt`; `--rollback` returns to that version and restarts, and prints — but does not run — the commands to restore the database copy (that would lose the data collected since the update, so it is left to you). Run it as the user that owns the folder (`ubuntu` on AWS).
 
 ---

@@ -36,7 +36,8 @@ window.msRxMarkers = function (map, opts) {
         if (!ok(r)) return;
         var txt = (r.id || 'Receiver') + (r.name ? ' · ' + r.name : '') + (r.type ? ' — ' + (TYPE[r.type] || r.type) : '');
         var mk = L.marker([r.lat, r.lon], { icon: tri(r, i, all.length), keyboard: false,
-                                            interactive: !(opts && opts.passive), rx: r, rxText: txt });
+                                            interactive: !(opts && opts.passive), rx: r, rxText: txt,
+                                            pane: (opts && opts.pane) || 'markerPane' });   // opts.pane: e.g. under a map's labels (2026-12-31)
         if (opts && opts.passive) { g.addLayer(mk); return; }
         g.addLayer(mk.bindTooltip(
           esc(r.id || 'Receiver') + (r.name ? ' · ' + esc(r.name) : '') +

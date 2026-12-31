@@ -600,6 +600,46 @@ document.getElementById('users-add-btn').addEventListener('click', async () => {
   } catch (err) { _setStatus('users-status', `Error: ${err.message}`, true); }
 });
 
+// ── Service starts (collector/starts.py, 2026-12-31) ─────────────────────────
+// What restarted the service each time: a deploy (update.sh leaves a mark), the system's automatic upgrade (the
+// packages are named when its log can be read), a reboot, or another restart.
+
+const _STARTS_BY = {
+  deploy:  ['deploy',  'update.sh restarted the service'],
+  upgrade: ['upgrade', 'The system’s automatic package upgrade restarted the service (it restarts services that use a library it has replaced)'],
+  reboot:  ['reboot',  'The machine itself was started'],
+  other:   ['other',   'Not a deploy, an upgrade or a reboot: a restart by hand, or by the system for another reason'],
+};
+
+function _startsDown(s) {
+  if (s.stop == null) return '—';
+  const d = s.ts - s.stop;
+  return d < 90 ? `${Math.round(d)} s` : d < 5400 ? `${Math.round(d / 60)} min` : `${(d / 3600).toFixed(1)} h`;
+}
+
+async function loadStarts() {
+  const box = document.getElementById('starts-list'), hint = document.getElementById('starts-hint');
+  if (!box) return;
+  const cols = 'grid-template-columns: 170px 90px 110px 1fr';
+  try {
+    const d = await _api('/api/maintenance/starts');
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const rows = d.starts || [];
+    box.innerHTML = rows.length ? rows.map(s => {
+      const by = _STARTS_BY[s.kind] || _STARTS_BY.other, t = new Date(s.ts * 1000).toISOString().replace('T', ' ').slice(0, 19);
+      const own = s.kind === 'deploy';
+      return `<div class="maint-stat-row" style="${cols}"><span>${t}</span><span>${_startsDown(s)}</span>` +
+             `<span title="${esc(by[1])}"${own ? '' : ' style="color: var(--amber, #f59e0b); font-weight: 600"'}>${by[0]}</span><span>${esc(s.info || '')}</span></div>`;
+    }).join('') : `<div class="maint-stat-row" style="${cols}"><span>none recorded yet</span></div>`;
+    const sys = rows.filter(s => s.kind !== 'deploy').length;
+    hint.textContent = rows.length
+      ? `${rows.length} start${rows.length === 1 ? '' : 's'} listed, ${sys} not made by update.sh. Recorded from 31 Dec 2026; a deploy is recognised from the first run of the update.sh that came with this list.`
+      : 'The list begins with the next start of the service.';
+  } catch (e) {
+    box.innerHTML = `<div class="maint-stat-row" style="${cols}"><span>Error: ${e.message}</span></div>`;
+  }
+}
+
 // ── Unlock ────────────────────────────────────────────────────────────────────
 
 document.getElementById('maint-unlock-btn').addEventListener('click', async () => {
@@ -615,6 +655,7 @@ document.getElementById('maint-unlock-btn').addEventListener('click', async () =
     statusEl.textContent = '✓ Unlocked';
     statusEl.className = 'maint-auth-status maint-status-ok';
     await loadStats();
+    loadStarts();
     await loadAutopurgeConfig();
     await loadArchives();
     await loadUsers();
@@ -633,6 +674,7 @@ document.getElementById('maint-unlock-btn').addEventListener('click', async () =
 });
 
 document.getElementById('maint-refresh-btn').addEventListener('click', loadStats);
+document.getElementById('starts-refresh-btn').addEventListener('click', loadStarts);
 
 // Allow Enter key in credential fields
 ['maint-user', 'maint-pass'].forEach(id => {

@@ -70,6 +70,7 @@
     solo: lsGet(LS.solo, '0') === '1', sal: lsGet(LS.sal, '0') === '1', trfon: lsGet(LS.trfon, '1') === '1', ckon: lsGet(LS.ckon, '0') === '1',
   };
   let atc = null;                             // the canvas with the squares, vectors and labels
+  let rxGroup = null;                         // the receivers' markers (label obstacles)
   // the clock chart window (see ckShow below; from the evening of 2026-12-30)
   const CKW = { rng: lsGet(LS.ckrng, '1h') === '24h' ? '24h' : '1h', ch: null, data: null, timer: null, busy: false, drag: null };
   let hov = null;                             // the aircraft under the mouse: its info as an extended label (from 2026-12-30)
@@ -350,7 +351,10 @@
     // (found 2026-12-30).  The focus is taken without scrolling
     const mc = map.getContainer(), f0 = mc.focus;
     mc.focus = function () { try { f0.call(this, { preventScroll: true }); } catch (_) { f0.call(this); } };
-    if (window.msRxMarkers) { try { window.msRxMarkers(map).addTo(map); } catch (_) { /* the receivers are optional */ } }
+    // the receivers' markers lie under the targets and their labels (from 2026-12-31; before in the marker pane, over
+    // the labels), and the labels keep clear of them (drawTargets)
+    map.createPane('mlmRx').style.zIndex = 440;
+    if (window.msRxMarkers) { try { rxGroup = window.msRxMarkers(map, { pane: 'mlmRx' }).addTo(map); } catch (_) { /* the receivers are optional */ } }
     L.control.scale({ imperial: false, nautic: false }).addTo(map);
     ilsShow();
     new MutationObserver(() => { setTiles(); ilsShow(); draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -581,6 +585,7 @@
     if (!state || !state.on) return;
     const C = COL(), now = state.now, items = [];
     const obst = S.ils && ilsFeat.length ? AtcDisplay.lineObstacles(m, ilsFeat, W, H) : [];     // labels keep clear of the finals
+    if (rxGroup) rxGroup.eachLayer(mk => { const q = m.latLngToContainerPoint(mk.getLatLng()); obst.push({ x: q.x - 8, y: q.y - 9, w: 54, h: 17 }); });   // … and of the receivers' triangles and names
     for (const [k, o] of AC) {
       if (!shown(k, o)) continue;
       const lp = o.last;
@@ -651,8 +656,13 @@
     // "GS 329 kt · 330 kt reported": the first is our own track's (the word "ours" was left out the same afternoon)
     if (gs != null || rg != null) out.push('GS ' + [gs != null ? `${gs} kt` : null, rg != null ? `${Math.round(rg)} kt reported` : null].filter(Boolean).join(' · '));
     out.push(`expected ±${mTxt(p[4])}`);
-    if (o.err != null) out.push(`measured ${mTxt(o.err)} from its ADS-B position`);
-    else if (!o.pos) out.push(o.np0 ? 'reports position unavailable (TC 0)' : 'sends no ADS-B position');
+    // an aircraft that sends no position now (the orange square) says so first; what was measured against its
+    // positions while it still sent them (the median of its last comparisons, kept without a time limit) is marked
+    // as earlier — to 30 Dec 2026 that line stood alone and hid the reason for the colour
+    if (!o.pos) {
+      out.push(o.np0 ? 'reports position unavailable (TC 0)' : 'sends no ADS-B position');
+      if (o.err != null) out.push(`measured ${mTxt(o.err)} earlier`);
+    } else if (o.err != null) out.push(`measured ${mTxt(o.err)} from its ADS-B position`);
     // the state: "unresolved" itself is said by the last line, as before
     const st = stateOf(o), mo = o.mm != null ? `motion ${Math.round(o.mm)} m/s` : null;
     const L5 = [st === 'unresolved' ? null : st, mo].filter(Boolean).join(' · ');
@@ -902,7 +912,7 @@
     const cause = !rf || rf.heard < 3 ? 'quiet sky' + (rf && rf.heard ? ` (${rf.heard} aircraft heard)` : '')
       : !rf.good ? `no usable positions (${rf.heard} aircraft heard)` : `only ${rf.good} of the ${rf.heard} aircraft usable`;
     if (ck && ck.hold != null && ck.hold >= 20 && (ck.age == null || ck.age > 15)) {
-      if (ck.steady) return { cls: 'held', short: `level held ${clkDur(ck.hold)}`, text: `<b>Clock:</b> level held ${clkDur(ck.hold)} · ${cause}`,
+      if (ck.steady) return { cls: 'held', short: `level held ${clkDur(ck.hold)}`, text: `<b>Clock:</b> level held ${clkDur(ck.hold)}${ck.hold_max ? ' of ' + clkDur(ck.hold_max) : ''} · ${cause}`,
         title: heard + `${nm}’s clock runs on an external reference and has proven steady, so its level is held and the positions go on (for at most ${clkDur(ck.hold_max)}).` };
       return { cls: 'carry', short: `carried ${ck.hold} s`, text: `<b>Clock:</b> carried ${ck.hold} s · ${cause}`,
         title: heard + `${nm}’s clock is carried on along the curve of its last ten minutes, for at most ${ck.hold_max} s; the positions of this time have a wider error.` };
@@ -984,7 +994,7 @@
       else stt = `line from ${r.clock.n} replies of ${r.clock.ac} aircraft` +
         (r.clock.ac === 1 && !r.clock.weak ? ' <span title="Only one other aircraft with a good position is heard together with this receiver: the line is used with a wider timing error">(one reference)</span>' : '') +
         ` · ±${r.clock.sig} ns · drift ${(r.clock.drift / 1000).toFixed(3)} ppm` +
-        (r.clock.steady ? ` · <span title="The clock has proven steady (an external reference): its level from ${r.clock.steady.n} samples of the last hour is held when no reference aircraft is heard, for up to ${clkDur(r.clock.steady.max)}. A reference agreed with it ${clkDur(r.clock.steady.ref_age)} ago.">steady</span>` : '') +
+        (r.clock.steady ? ` · <span title="The clock has proven steady (an external reference): its level from ${r.clock.steady.n} samples of the last hour is held when no reference aircraft is heard, for up to ${clkDur(r.clock.steady.max)}. A reference agreed with it ${clkDur(r.clock.steady.ref_age)} ago.">steady · holds up to ${clkDur(r.clock.steady.max)}</span>` : '') +
         (r.clock.steady && r.clock.steady.q ? ` · <span class="mst-warn" title="The references disagree with the held level at the moment (${r.clock.steady.q.n} aircraft off it by about ${r.clock.steady.q.off} ns, alike, and none on it) — most often aircraft at the edge of this receiver’s reception, whose replies arrive late. The level is not used until one agrees again; only if this lasts ${Math.round(r.clock.steady.q.max / 60)} minutes is the clock taken to have moved">level in question</span>` : '') +
         (r.clock.weak ? ' · <span class="mst-warn" title="Too few replies, too short a stretch or too much scatter for a position fix">too weak for a fix</span>' : '') +
         (r.clock.age > 30 ? ` · <span class="mst-warn" title="No other aircraft with a usable position has been heard together with this receiver since then: no position fixes meanwhile">no reference for ${Math.round(r.clock.age)} s</span>` : '');
@@ -1003,8 +1013,8 @@
     $('mlm-acn').textContent = rows.length ? `${rows.length} in the last minute` : '';
     $('mlm-ac').innerHTML = '<thead><tr><th>Aircraft</th><th>Address</th><th class="num" title="Up to the transition altitude the altitude on the EFHK METAR QNH (A023), above it the flight level">Level</th><th class="num" title="Expected error of the last fix, from the geometry">Expected</th>' +
       '<th class="num" title="Median distance from the aircraft’s own ADS-B position, last fixes">Measured</th><th></th></tr></thead><tbody>' +
-      rows.map(([k, o]) => `<tr data-k="${esc(k)}"${sel === k ? ' class="sel"' : ''}><td><b>${esc(name(k, o))}</b> ${esc(o.typ || '')}</td><td><code>${esc(k)}</code></td>` +
-        `<td class="num">${lvl(o.last[3])}</td><td class="num">±${mTxt(o.last[4])}</td><td class="num">${mTxt(o.err)}</td>` +
+      rows.map(([k, o]) => `<tr data-k="${esc(k)}"${sel === k ? ' class="sel"' : ''}><td><b style="display:inline-block;min-width:5.2em">${esc(name(k, o))}</b> ${esc(o.typ || '')}</td><td><code>${esc(k)}</code></td>` +
+        `<td class="num">${lvl(o.last[3])}</td><td class="num">±${mTxt(o.last[4])}</td><td class="num">${errCell(o)}</td>` +
         `<td>${o.pos ? '' : NOPOS(o)}${o.last[6] ? ' <span class="mlm-tag" title="Two positions are still possible">unresolved</span>' : ''}</td></tr>`).join('') +
       (rows.length ? '' : '<tr class="mst-dim"><td colspan="6">No fixes in the last minute</td></tr>') + '</tbody>';
     trfRender();
@@ -1029,9 +1039,12 @@
   };
   const repGs = o => { const p = o.trk.length ? o.trk[o.trk.length - 1] : null; return p && p[8] != null ? p[8] : null; };
   const stateOf = o => o.last[6] ? (RP.on ? 'unresolved' : o.doubt ? 'in doubt' : o.nh > 1 ? 'unresolved' : 'new') : 'resolved';
+  // the Measured cell: for an aircraft that sends no position now the value is from earlier, and shown dimmed
+  const errCell = o => o.err != null && !o.pos ? `<span style="opacity:.55" title="Measured while it still sent positions; it sends none now">${mTxt(o.err)}</span>` : mTxt(o.err);
   const dur = s => s == null ? '—' : s < 60 ? s + ' s' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   const TCOLS = [
-    ['ac', 'Aircraft', 'Callsign (or address) and type', 0, (k, o) => name(k, o)],
+    ['ac', 'Aircraft', 'Callsign, or the address when the aircraft sends none', 0, (k, o) => name(k, o)],
+    ['typ', 'Type', 'Aircraft type, when the aircraft database knows it (its own column from 2026-12-31)', 0, (k, o) => o.typ || '\uffff'],
     ['icao', 'Address', 'Mode S address', 0, k => k],
     ['reg', 'Reg', 'Registration, when the aircraft database knows it (from the evening of 2026-11-20)', 0, (k, o) => o.reg || '\uffff'],
     ['lvl', 'Level', 'Up to the transition altitude the altitude on the EFHK METAR QNH (A023), above it the flight level; the arrow: climbing or descending 300 ft/min or more', 1, (k, o) => o.last[3]],
@@ -1051,7 +1064,8 @@
   let flRange = [3, 6, 12, 24].includes(+lsGet('ms_mlm_flrange', '24')) ? +lsGet('ms_mlm_flrange', '24') : 24;
   const flName = f => f.cs && f.cs !== f.icao ? f.cs : f.icao;
   const FCOLS = [
-    ['ac', 'Aircraft', 'Callsign (or address) and type', 0, f => flName(f)],
+    ['ac', 'Aircraft', 'Callsign, or the address when the aircraft sent none', 0, f => flName(f)],
+    ['typ', 'Type', 'Aircraft type, when the aircraft database knows it', 0, f => f.typ || '\uffff'],
     ['icao', 'Address', 'Mode S address', 0, f => f.icao],
     ['reg', 'Reg', 'Registration, when the aircraft database knows it', 0, f => f.reg || '\uffff'],
     ['t0', 'From', 'Start of the stored track, UTC', 1, f => f.t0],
@@ -1078,7 +1092,7 @@
     const len = v => v < 60 ? Math.round(v) + ' s' : v < 3600 ? Math.floor(v / 60) + ' min' : Math.floor(v / 3600) + ' h ' + String(Math.floor(v % 3600 / 60)).padStart(2, '0');
     $('mlm-trf-tab').innerHTML = '<thead><tr>' + FCOLS.map(c => `<th data-c="${c[0]}" title="${esc(c[2])}" class="${c[3] ? 'num' : ''}${c[0] === flSort.k ? ' srt' + (flSort.asc ? ' asc' : '') : ''}">${c[1]}</th>`).join('') + '<th></th></tr></thead><tbody>' +
       rows.slice(0, 1500).map(([f, i]) => `<tr data-i="${i}"${RP.on && sel === f.icao ? ' class="sel"' : ''}>` +
-        `<td><b style="color:${f.pos ? C.pos : C.nopos}">${esc(flName(f))}</b> ${esc(f.typ || '')}</td><td><code>${esc(f.icao)}</code></td><td>${esc(f.reg || '—')}</td>` +
+        `<td><b style="color:${f.pos ? C.pos : C.nopos}">${esc(flName(f))}</b></td><td>${esc(f.typ || '—')}</td><td><code>${esc(f.icao)}</code></td><td>${esc(f.reg || '—')}</td>` +
         `<td class="num">${day(f.t0) === today ? '' : day(f.t0) + ' '}${utc(f.t0).slice(0, 5)}</td><td class="num">${utc(f.t1).slice(0, 5)}</td><td class="num">${len(f.t1 - f.t0)}</td><td class="num">${f.n}</td>` +
         `<td>${f.pos ? 'broadcast' : '<span class="mlm-tag" title="Sent no ADS-B position of its own">no ADS-B position</span>'}</td>` +
         `<td><button type="button" class="mlm-fl-go" title="Replay this aircraft alone from the start of this track (Solo is turned on)">▶ Replay</button></td></tr>`).join('') +
@@ -1110,10 +1124,10 @@
       rows.map(([k, o]) => {
         const p = o.last, vr = o.vr, arrow = vr == null ? '' : vr >= 300 ? '↑' : vr <= -300 ? '↓' : '', rg = repGs(o), st = stateOf(o), d = nmFrom(p[1], p[2]);
         return `<tr data-k="${esc(k)}"${sel === k ? ' class="sel"' : ''}>` +
-          `<td><b style="color:${o.pos ? C.pos : C.nopos}">${esc(name(k, o))}</b> ${esc(o.typ || '')}</td><td><code>${esc(k)}</code></td><td>${esc(o.reg || '—')}</td>` +
+          `<td><b style="color:${o.pos ? C.pos : C.nopos}">${esc(name(k, o))}</b></td><td>${esc(o.typ || '—')}</td><td><code>${esc(k)}</code></td><td>${esc(o.reg || '—')}</td>` +
           `<td class="num">${lvl(p[3])}${arrow}${S.sal && o.sal != null ? ' <span title="Selected altitude">' + lvl(o.sal) + '</span>' : ''}</td>` +
           `<td class="num">${o.vel ? Math.round(o.vel[0]) : '—'} / ${rg == null ? '—' : Math.round(rg)}</td>` +
-          `<td class="num">±${mTxt(p[4])}</td><td class="num">${mTxt(o.err)}</td>` +
+          `<td class="num">±${mTxt(p[4])}</td><td class="num">${errCell(o)}</td>` +
           `<td class="num${o.mm != null && o.mm > 25 ? ' w' : ''}">${o.mm == null ? '—' : Math.round(o.mm)}</td>` +
           `<td${st === 'resolved' ? '' : ' class="w"'}>${st}${o.pos ? '' : ' ' + NOPOS(o)}</td>` +
           `<td class="num">${o.nrx || (RP.on ? '—' : 3)}</td><td class="num">${dur(o.tage)}</td><td class="num">${o.n}</td><td class="num">${d == null ? '—' : d.toFixed(d < 10 ? 1 : 0)}</td></tr>`;
@@ -1134,6 +1148,10 @@
   function trfGeom() { try { return JSON.parse(lsGet(LS.trf, 'null')) || {}; } catch (_) { return {}; } }
   function trfSave() {
     const w = $('mlm-trf'), g = trfGeom(), min = w.classList.contains('min');
+    // Not while the window is not laid out — another view or tab is showing, or it is switched off: its place then
+    // reads as 0 / 0.  To 2026-12-31 that was stored (the size observer fires when the map view is hidden), and a page
+    // closed or reloaded in another view opened with the window in the top left corner
+    if (!w.offsetWidth) return;
     g.x = w.offsetLeft; g.y = w.offsetTop; g.min = min; g.v = 2; g.reg = 1; g.tc0 = 1;
     if (!min && w.offsetWidth > 0) { g.w = w.offsetWidth; g.h = w.offsetHeight; }
     lsSet(LS.trf, JSON.stringify(g));
@@ -1167,6 +1185,7 @@
   function ckGeom() { try { return JSON.parse(lsGet(LS.ckw, 'null')) || {}; } catch (_) { return {}; } }
   function ckSave() {
     const w = $('mlm-ckw'), g = ckGeom(), min = w.classList.contains('min');
+    if (!w.offsetWidth) return;                    // not laid out (another view, or off): see trfSave
     g.x = w.offsetLeft; g.y = w.offsetTop; g.min = min;
     if (!min && w.offsetWidth > 0) { g.w = w.offsetWidth; g.h = w.offsetHeight; }
     lsSet(LS.ckw, JSON.stringify(g));
@@ -1203,6 +1222,37 @@
     }
     if (ckOpen()) CKW.timer = setTimeout(ckPoll, 60000);
   }
+  // ── the starts of the service on a chart (from 2026-12-31) ───────────────────────────────────────────────
+  // A restart loses what the engine holds in memory — above all the proof that the clock is steady, which then
+  // takes some twenty minutes of three reference aircraft.  The server gives the times of its starts in the period
+  // (d.starts); each is drawn as a thin dashed line with a small mark on top at the step it fell in, and named in
+  // the tooltip of that step — so that a block of "no clock" after it explains itself.
+  const ckStartMarks = (starts, rows, step) => {
+    const out = [];
+    (starts || []).forEach(t => {
+      const i = rows.findIndex(r => r.t + step > t);
+      if (i >= 0 && rows[i].t - t < 3 * step) { const d = new Date(t * 1000), p2 = n => String(n).padStart(2, '0'); out.push({ i, txt: `service restarted ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())} UTC` }); }
+    });
+    return out;
+  };
+  const CK_MARKS = { id: 'mlatStartMarks',
+    afterDatasetsDraw(ch) {
+      const mk = ch.$marks || [], a = ch.chartArea, x = ch.scales.x;
+      if (!mk.length || !a || !x) return;
+      // dark on light and light on dark, each over a wider line of the other — the bars of a full plot are of every colour
+      const lt = document.documentElement.getAttribute('data-theme') === 'light', ink = lt ? '#0f172a' : '#f8fafc', halo = lt ? 'rgba(255,255,255,.9)' : 'rgba(2,6,23,.9)';
+      const g = ch.ctx; g.save();
+      mk.forEach(m => {
+        const px = Math.round(x.getPixelForValue(m.i)) + 0.5;
+        if (px < a.left - 1 || px > a.right + 1) return;
+        g.setLineDash([]); g.strokeStyle = halo; g.lineWidth = 3.5; g.beginPath(); g.moveTo(px, a.top); g.lineTo(px, a.bottom); g.stroke();
+        g.setLineDash([4, 3]); g.strokeStyle = ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(px, a.top); g.lineTo(px, a.bottom); g.stroke();
+        g.setLineDash([]); g.beginPath(); g.moveTo(px - 5.5, a.top - 3); g.lineTo(px + 5.5, a.top - 3); g.lineTo(px, a.top + 6); g.closePath();
+        g.fillStyle = ink; g.strokeStyle = halo; g.lineWidth = 1.5; g.fill(); g.stroke();
+      });
+      g.restore();
+    } };
+  const ckMarkFooter = ch => items => { const i = items && items.length ? items[0].dataIndex : -1; return (ch.$marks || []).filter(m => m.i === i).map(m => m.txt + ' — a steady clock is proven again after it'); };
   function ckDraw() {
     const d = CKW.data, note = $('mlm-ckw-n');
     if (!d || typeof Chart === 'undefined') return;
@@ -1218,12 +1268,14 @@
     const cfg = { type: 'bar', data: { labels: L, datasets: ds },
       options: { animation: false, responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
         plugins: { legend: { display: true, labels: { color: C.txt, boxWidth: 12, padding: 8, font: { size: 10 } } },
-                   tooltip: { callbacks: { label: it => `${it.dataset.label}: ${it.parsed.y == null ? '—' : it.parsed.y + ' %'}` } } },
+                   tooltip: { callbacks: { label: it => `${it.dataset.label}: ${it.parsed.y == null ? '—' : it.parsed.y + ' %'}`, footer: items => ckMarkFooter(CKW.ch || {})(items) } } },
         scales: { x: { stacked: true, grid: { display: false }, ticks: { color: C.txt, maxRotation: 0, autoSkip: true, maxTicksLimit: 10, font: { size: 10 } } },
                   y: { stacked: true, beginAtZero: true, max: 100, grid: { color: 'rgba(148,163,184,.18)' }, ticks: { color: C.txt, font: { size: 10 } },
                        title: { display: true, text: '% of the attempts', color: C.txt, font: { size: 10 } } } } } };
-    if (CKW.ch) { CKW.ch.data = cfg.data; CKW.ch.options = cfg.options; CKW.ch.update('none'); }
-    else CKW.ch = new Chart($('mlm-ckw-cv'), cfg);
+    const marks = ckStartMarks(d.starts, R, d.step || 60);
+    cfg.plugins = [CK_MARKS];
+    if (CKW.ch) { CKW.ch.$marks = marks; CKW.ch.$markCol = C.txt; CKW.ch.data = cfg.data; CKW.ch.options = cfg.options; CKW.ch.update('none'); }
+    else { CKW.ch = new Chart($('mlm-ckw-cv'), cfg); CKW.ch.$marks = marks; CKW.ch.$markCol = C.txt; CKW.ch.update('none'); }
     // the period in one line, in the title bar: the shares of all its attempts
     const T = d.total || {}, tA = (T.tr || 0) + (T.nc || 0), p = v => tA ? (100 * v / tA).toFixed(v && 100 * v / tA < 10 ? 1 : 0) + ' %' : '—';
     note.textContent = !R.length ? 'no statistics yet' : !tA ? 'no position attempts in this period' :

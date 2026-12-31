@@ -51,7 +51,7 @@
     ? { pos: '#1d4ed8', nopos: '#c2410c', adsb: '#64748b', link: '#b91c1c' }
     : { pos: '#60a5fa', nopos: '#fb923c', adsb: '#94a3b8', link: '#f87171' };
   let lsGet = (k, d) => d, lsSet = () => {}, sub = () => {}, loadLeaflet = null, loadAtc = null;
-  let inited = false, on = false, panel = 'trf', map = null, tiles = null, tileKey = null, renderer = null, layer = null, atc = null;
+  let inited = false, on = false, panel = 'trf', map = null, tiles = null, tileKey = null, renderer = null, layer = null, atc = null, rxGroup = null;
   let libs = null, libFail = false, timer = null, last = 0, nPoll = 0, sel = null, state = null, lastCnt = null, rate = null, failed = false;
   let ilsGeo = null, ilsLayer = null, ilsFeat = [], ilsSeq = 0, centre = null, flRange = 24;
   const AC = new Map();                       // icao → { cs, typ, pos, res, n, nrx, err, last, trk: [], adsb: [], … }
@@ -192,7 +192,9 @@
     histLayer = L.layerGroup().addTo(map);
     layer = L.layerGroup().addTo(map);
     if (typeof AtcDisplay !== 'undefined') atc = AtcDisplay.canvasLayer(map, drawTargets);
-    if (window.msRxMarkers) { try { window.msRxMarkers(map).addTo(map); } catch (_) { /* the receivers are optional */ } }
+    // the receivers' markers under the targets and their labels, and the labels clear of them (from 2026-12-31)
+    map.createPane('amlRx').style.zIndex = 440;
+    if (window.msRxMarkers) { try { rxGroup = window.msRxMarkers(map, { pane: 'amlRx' }).addTo(map); } catch (_) { /* the receivers are optional */ } }
     L.control.scale({ imperial: false, nautic: false }).addTo(map);
     ilsShow();
   }
@@ -470,6 +472,7 @@
     if (!state || !state.on) return;
     const C = COL(), now = state.now, items = [];
     const obst = AtcDisplay.domObstacles(m, '#aml-map .leaflet-control-zoom, #aml-map .ms-map-home, #aml-map .leaflet-control-attribution, #aml-map .leaflet-control-scale');
+    if (rxGroup) rxGroup.eachLayer(mk => { const q = m.latLngToContainerPoint(mk.getLatLng()); obst.push({ x: q.x - 8, y: q.y - 9, w: 54, h: 17 }); });
     if (S.ils && ilsFeat.length) for (const r of AtcDisplay.lineObstacles(m, ilsFeat, W, H)) obst.push(r);     // labels keep clear of the finals
     for (const [k, o] of AC) {
       if (!shown(k, o)) continue;
@@ -662,7 +665,7 @@
     const ms = S.sus && susData && !RP.on ? susData.aircraft.find(a => a.icao === sel && a.bc && state.now - a.t <= SUS_SHOW) : null;
     el.innerHTML = `<b style="color:${o.pos ? C.pos : C.nopos}">${esc(name(sel, o))}</b> ${esc(o.typ || '')} · ${o.reg ? esc(o.reg) + ' · ' : ''}${esc(sel)} · ${lvl(p[3])}${onQnh(p[3]) != null ? ` (QNH ${Math.round(state.qnh)})` : ''}`
       + (o.sal != null ? ` · sel ${lvl(o.sal)}` : '') + (o.nrx ? ` · ${o.nrx} receivers` : '')
-      + `\nstated ±${mTxt(p[4])}` + (o.err != null ? ` · measured ${mTxt(o.err)}` : o.pos ? '' : o.np0 ? ' · reports position unavailable (TC 0)' : ' · sends no ADS-B position')
+      + `\nstated ±${mTxt(p[4])}` + (o.pos ? (o.err != null ? ` · measured ${mTxt(o.err)}` : '') : (o.np0 ? ' · reports position unavailable (TC 0)' : ' · sends no ADS-B position') + (o.err != null ? ` · measured ${mTxt(o.err)} earlier` : ''))
       + ` · ${stateOf(o)}` + (o.mm != null ? ` · motion ${Math.round(o.mm)} m/s` : '')
       + (ms ? ` · the position it broadcasts does not fit the receivers’ timing: at least ${ms.min_km} km off` : '') + '<small>tap to release</small>';
   }
@@ -719,7 +722,7 @@
       else if (r.clock.steady && r.clock.hold != null && (r.clock.age == null || r.clock.age > 15)) s = `level held ${clkDur(r.clock.hold)} without a reference · ±${r.clock.hold_sig} ns · steady`;   // from 2026-12-30
       else if (r.clock.hold != null && (r.clock.age == null || r.clock.age > 15)) s = `<span class="w">carried ${r.clock.hold} s without a reference · ±${r.clock.hold_sig} ns</span>`;
       else s = `line from ${r.clock.n} replies of ${r.clock.ac} aircraft` + (r.clock.ac === 1 && !r.clock.weak ? ' (one reference)' : '')
-        + ` · ±${r.clock.sig} ns · drift ${(r.clock.drift / 1000).toFixed(3)} ppm` + (r.clock.steady ? ' · steady' : '') + (r.clock.steady && r.clock.steady.q ? ' · <span class="w">level in question</span>' : '')
+        + ` · ±${r.clock.sig} ns · drift ${(r.clock.drift / 1000).toFixed(3)} ppm` + (r.clock.steady ? ' · steady · holds up to ' + clkDur(r.clock.steady.max) : '') + (r.clock.steady && r.clock.steady.q ? ' · <span class="w">level in question</span>' : '')
         + (r.clock.weak ? ' · <span class="w">too weak for a fix</span>' : '')
         + (r.clock.age > 30 ? ` · <span class="w">no reference for ${Math.round(r.clock.age)} s</span>` : '');
       return `<tr><td>${esc(String(r.id).replace(/^MODES-/, ''))}</td><td>${r.gps ? 'GPS' : 'counter'}</td><td class="aml-wrap">${s}</td></tr>`;
@@ -820,7 +823,7 @@
     const cause = !rf || rf.heard < 3 ? 'quiet sky' + (rf && rf.heard ? ` (${rf.heard} aircraft heard)` : '')
       : !rf.good ? `no usable positions (${rf.heard} aircraft heard)` : `only ${rf.good} of the ${rf.heard} aircraft usable`;
     if (ck && ck.hold != null && ck.hold >= 20 && (ck.age == null || ck.age > 15)) {
-      if (ck.steady) return { cls: 'held', text: `<b>Clock:</b> level held ${clkDur(ck.hold)} · ${cause}`,
+      if (ck.steady) return { cls: 'held', text: `<b>Clock:</b> level held ${clkDur(ck.hold)}${ck.hold_max ? ' of ' + clkDur(ck.hold_max) : ''} · ${cause}`,
         title: heard + `${nm}’s clock runs on an external reference and has proven steady, so its level is held and the positions go on (for at most ${clkDur(ck.hold_max)}).` };
       return { cls: 'carry', text: `<b>Clock:</b> carried ${ck.hold} s · ${cause}`,
         title: heard + `${nm}’s clock is carried on along the curve of its last ten minutes, for at most ${ck.hold_max} s; the positions of this time have a wider error.` };

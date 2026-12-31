@@ -876,6 +876,13 @@ def create_app(
                 out["temp"] = [[int(r[0]), float(r[1])] for r in rows]
             except Exception:                      # noqa: BLE001
                 out["temp"] = []
+            # from 2026-12-31: the starts of the service in the period (the times alone) — the clock charts mark them,
+            # so that a block of "no clock" after a restart explains itself (collector/starts.py)
+            try:
+                from collector import starts as _starts
+                out["starts"] = _starts.times(now - span - 3600)
+            except Exception:                      # noqa: BLE001
+                out["starts"] = []
         return _private(_gzip_json(out))
 
     @app.route("/api/mlat/suspects")
@@ -3565,6 +3572,16 @@ def create_app(
             return jsonify({"error": "Unauthorized"}), 401
         conn = get_db()
         return jsonify(maint.get_stats(conn, cfg.DB_PATH))
+
+    @app.route("/api/maintenance/starts", methods=["POST"])
+    def maintenance_starts():
+        # the starts of the service (collector/starts.py, 2026-12-31) — maintenance login only
+        data = request.get_json(silent=True) or {}
+        if not _maint_auth_required(data):
+            return jsonify({"error": "Unauthorized"}), 401
+        from collector import starts as _starts, health as _hb
+        rows = _starts.recent()[-60:][::-1]
+        return jsonify({"now": time.time(), "started": _hb.STARTED, "starts": rows})
 
     @app.route("/api/maintenance/msgstats/purge", methods=["POST"])
     def maintenance_msgstats_purge():

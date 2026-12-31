@@ -1060,6 +1060,7 @@ def _restore(self, db) -> str:
         db.execute("DELETE FROM msg_stats_state WHERE k = ?", (self._state_key(),))
         db.commit()
     gap_marker = lambda t: [t] + [None] * len(TREND_KEYS)      # noqa: E731
+    _start = None
     with self._lock:
         closed = []
         if st:
@@ -1094,6 +1095,7 @@ def _restore(self, db) -> str:
                 self._iid_seen[tuple(k)] = list(v)
             if self.rx is None:
                 _hb.import_changes(st.get("health") or [], stop, now)
+                _start = (now, stop)             # for the list of starts (collector/starts.py, 2026-12-31)
         else:
             trend = []
             for ts in sorted(trends):
@@ -1104,6 +1106,8 @@ def _restore(self, db) -> str:
                 self._gaps = [(stop, now)]
                 if self.rx is None:
                     _hb.import_changes([], None, now)
+            if self.rx is None:
+                _start = (now, None)             # no state saved at the stop before this start
         for h in closed:
             hours[h["t0"]] = h
         self._hours = deque((hours[t] for t in sorted(hours) if t >= h_from and t < cur_h),
@@ -1125,6 +1129,12 @@ def _restore(self, db) -> str:
             elif self._hours and self._hours[0]["t0"] in first:
                 self.since = max(self.since, first[self._hours[0]["t0"]])
         n_h = len(self._hours)
+    if _start is not None:                       # the list of starts: one small row per start (never in the way)
+        try:
+            from collector import starts as _starts
+            _starts.record(db, _start[0], _start[1])
+        except Exception as exc:                 # noqa: BLE001
+            log.warning("Service start not recorded (%s)", exc.__class__.__name__)
     return (f"{n_h} hour(s) of the last 24 h" + (", and the state of the last stop "
             f"({time.strftime('%H:%M', time.gmtime(stop))} UTC, down {_dur(now - stop)})" if st else
             ", no saved state (the hour in progress at the stop is lost)" if hours else ""))

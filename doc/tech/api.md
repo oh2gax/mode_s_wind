@@ -97,6 +97,7 @@ The web server exposes a REST JSON API used by the frontend. All endpoints requi
 | GET | `/overlays/<filename>` | Serves GeoJSON overlay files from the project-level `overlays/` directory |
 | GET | `/maintenance` | Maintenance page (HTML) — requires separate maintenance credentials for all operations |
 | POST | `/api/maintenance/stats` | Database statistics: row counts, date ranges, file size for all tables |
+| POST | `/api/maintenance/starts` | The starts of the service (from 31 Dec 2026, `collector/starts.py`): `starts` newest first — `ts`, `stop` (the clean stop before it, or null), `kind` (`deploy` / `upgrade` / `reboot` / `other`), `info` |
 | POST | `/api/maintenance/msgstats/purge` | Delete the stored Statistics page history (`msg_stats_hours` and the saved `msg_stats_state`) — the **Clear** button of the Database statistics table; the counts in memory are not changed; response `rows_deleted` |
 | POST | `/api/maintenance/flight/preview` | Preview flight/observation rows that would be deleted for a given day threshold |
 | POST | `/api/maintenance/flight/purge` | Delete observations and flights older than N days; approach history untouched |
