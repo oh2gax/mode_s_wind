@@ -19,6 +19,8 @@ one line each, as things stand at the end of that day. The technical history is 
 - MLAT tab and the phone app: the **receivers' markers** and names lay over an aircraft's label; they are now under it, and labels keep clear of them.
 - MLAT tab, map: the **Traffic and Clock chart windows forgot their place** when the page was closed or reloaded while another view (Charts, Recorder) was showing, and opened in the top left corner. They now keep it.
 
+**Guides:** Statistics guide 1.40 and Mobile guide 2.05 (the clock that is held for hours: the status line, the info label, the Clock chart window, the clock charts with the restart marks), Own multilateration study log 1.15 (the GPS-disciplined reference, the held level, the first whole night).
+
 ## v.30122026 — Own positions through the quiet hours: RX-02's clock on a GPS reference
 
 **New**

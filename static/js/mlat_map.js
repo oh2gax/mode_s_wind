@@ -1239,16 +1239,15 @@
     afterDatasetsDraw(ch) {
       const mk = ch.$marks || [], a = ch.chartArea, x = ch.scales.x;
       if (!mk.length || !a || !x) return;
-      // dark on light and light on dark, each over a wider line of the other — the bars of a full plot are of every colour
-      const lt = document.documentElement.getAttribute('data-theme') === 'light', ink = lt ? '#0f172a' : '#f8fafc', halo = lt ? 'rgba(255,255,255,.9)' : 'rgba(2,6,23,.9)';
+      // a quiet mark: only a small grey triangle at the top of the plot, pointing at the step (31 Dec 2026: first with a
+      // line down the plot, which the user found too strong)
+      const lt = document.documentElement.getAttribute('data-theme') === 'light', ink = lt ? 'rgba(51,65,85,.75)' : 'rgba(203,213,225,.75)';
       const g = ch.ctx; g.save();
       mk.forEach(m => {
         const px = Math.round(x.getPixelForValue(m.i)) + 0.5;
         if (px < a.left - 1 || px > a.right + 1) return;
-        g.setLineDash([]); g.strokeStyle = halo; g.lineWidth = 3.5; g.beginPath(); g.moveTo(px, a.top); g.lineTo(px, a.bottom); g.stroke();
-        g.setLineDash([4, 3]); g.strokeStyle = ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(px, a.top); g.lineTo(px, a.bottom); g.stroke();
-        g.setLineDash([]); g.beginPath(); g.moveTo(px - 5.5, a.top - 3); g.lineTo(px + 5.5, a.top - 3); g.lineTo(px, a.top + 6); g.closePath();
-        g.fillStyle = ink; g.strokeStyle = halo; g.lineWidth = 1.5; g.fill(); g.stroke();
+        g.setLineDash([]); g.beginPath(); g.moveTo(px - 4.5, a.top - 6); g.lineTo(px + 4.5, a.top - 6); g.lineTo(px, a.top + 1.5); g.closePath();
+        g.fillStyle = ink; g.fill();
       });
       g.restore();
     } };
