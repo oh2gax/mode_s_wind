@@ -725,6 +725,7 @@
         + ` · ±${r.clock.sig} ns · drift ${(r.clock.drift / 1000).toFixed(3)} ppm` + (r.clock.steady ? ' · steady · holds up to ' + clkDur(r.clock.steady.max) : '') + (r.clock.steady && r.clock.steady.q ? ' · <span class="w">level in question</span>' : '')
         + (r.clock.weak ? ' · <span class="w">too weak for a fix</span>' : '')
         + (r.clock.age > 30 ? ` · <span class="w">no reference for ${Math.round(r.clock.age)} s</span>` : '');
+      if (r.keep_wait != null) s += ' · <span class="w">kept level waiting for a reference</span>';   // from 2027-01-01
       return `<tr><td>${esc(String(r.id).replace(/^MODES-/, ''))}</td><td>${r.gps ? 'GPS' : 'counter'}</td><td class="aml-wrap">${s}</td></tr>`;
     }).join('') + '</tbody></table>';
     const tried = c.tried || 0;
@@ -822,6 +823,10 @@
     const heard = rf ? `In the last ${rf.sec} seconds ${rf.heard} aircraft were heard by ${nm} and ${rn} together; ${rf.pos} of them broadcast a position, ${rf.good} one that can set the clock. ` : '';
     const cause = !rf || rf.heard < 3 ? 'quiet sky' + (rf && rf.heard ? ` (${rf.heard} aircraft heard)` : '')
       : !rf.good ? `no usable positions (${rf.heard} aircraft heard)` : `only ${rf.good} of the ${rf.heard} aircraft usable`;
+    // from 2027-01-01: the service was restarted and the level of the steady clock was kept over it — it is used
+    // again once a reference aircraft has agreed with it (some ten seconds by day; at night as long as the sky is empty)
+    if (rx.keep_wait != null) return { cls: 'wait', text: '<b>Steady clock:</b> waiting for a reference after the restart' + (!ck || ck.age == null || ck.age > 15 ? ` · ${cause}` : ''),
+      title: heard + `${nm}’s clock was proven steady before the restart of the service ${clkDur(rx.keep_wait)} ago, and its level was kept. The level is used again as soon as one reference aircraft agrees with it; until then the positions need reference aircraft, as after any start.` };
     if (ck && ck.hold != null && ck.hold >= 20 && (ck.age == null || ck.age > 15)) {
       if (ck.steady) return { cls: 'held', text: `<b>Clock:</b> level held ${clkDur(ck.hold)}${ck.hold_max ? ' of ' + clkDur(ck.hold_max) : ''} · ${cause}`,
         title: heard + `${nm}’s clock runs on an external reference and has proven steady, so its level is held and the positions go on (for at most ${clkDur(ck.hold_max)}).` };

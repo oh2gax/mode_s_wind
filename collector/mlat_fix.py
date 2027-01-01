@@ -159,6 +159,32 @@ STEADY_MAX     = 6 * 3600.0
 STEADY_HIST    = 6 * 3600.0
 STEADY_NS_S    = 0.002    # ns/s
 STEADY_PREFER  = False    # True: the level also in place of a fitted line of two or more aircraft (tried on the replay)
+# The proof kept over a restart of the service (from 2027-01-01).  A restart makes a new engine, and the clock had to
+# be proven steady again: six level samples over 20 minutes, each of three reference aircraft — hours at night —
+# and until then a minute whose reference aircraft scatter gives no position (1 Jan 2027, the 21 minutes after a
+# restart at 11:11 UTC: 2 530 of 19 960 attempts lost; with the proof kept 45, those of the first 12 seconds).  The
+# counter of the receiver does not stop with the service, so the level is as true after the start as before it —
+# provided the offsets are counted from the same base.  The recorder therefore stores, with its minute,
+# steady_save(): per counter receiver the base, the steady state and the level samples; and at its start hands the
+# row to steady_restore().
+#   Restored only when: saved at most STKEEP_MAX_SEC ago, the same constants, main receiver and counter rate, the
+#            antenna places within STKEEP_SITE_M, the values sound, the level still within its hold limit.
+#   Waiting: a restored level gives no position before the sky has confirmed it (st["wait"]) — an aircraft with
+#            STKEEP_N entries in the two-minute check whose median is within STKEEP_TOL of it, and not more aircraft
+#            off alike than on it.  Not kept (proven anew, as before 2027): every such aircraft off and two or
+#            more of them alike — at once, not after the ten minutes of the in-question rule; a new count;
+#            STKEEP_WAIT_SEC of reference aircraft in view without a decision.  With no reference at all it waits.
+#   Saved    only while the level is in use (not waiting, not in question, not suspected): in those states the
+#            entry saved before stays, with its time.  A dropped level leaves the row at the next minute.
+#   After the confirmation the engine is one that never stopped and had no reference for the length of the stop:
+#   "t" (the last agreeing reference) is restored as saved, so the stated uncertainty has grown over it.
+#   MLAT_STEADY_KEEP = False (config_local.py) switches it off.  Any error in saving or restoring: proven anew.
+STKEEP_V        = 1
+STKEEP_MAX_SEC  = 1800.0
+STKEEP_N        = 10
+STKEEP_TOL      = 150.0   # ns
+STKEEP_WAIT_SEC = 600.0
+STKEEP_SITE_M   = 3.0
 # References checked against the GPS-timed receivers (from 2026-11-21).  The reply of a reference aircraft is also
 # stamped by the GPS-timed receivers; the difference of their stamps must fit the position the aircraft reports.
 # On the same recording the aircraft with a good reported integrity fitted within 147 ns in 90 % and 326 ns in 99 %
@@ -941,6 +967,8 @@ class Fixer:
         self._st_next: dict = {}                           # bit → the second the next sample is due
         self._st_chk: dict = {b: deque() for b in self.cnt}   # bit → (t, ns off the level, aircraft) of the entries of the last two minutes
         self._lvl = False                                  # the line just returned is the level of a steady clock
+        self.keep_on = STEADY_ON and bool(getattr(cfg, "MLAT_STEADY_KEEP", True))   # the proof kept over a restart (from 2027-01-01)
+        self._keep: dict = {}                              # bit → the entry of steady_save() last made for it
         self.seen: dict = {}                               # icao → [t, level] of the aircraft heard by a counter receiver and the main one
         self.pchk: dict = {}                               # icao → the position check of the last PCHK_SEC seconds
         self.susp: dict = {}                               # icao → an aircraft whose position does not fit (the page's list)
@@ -1143,6 +1171,8 @@ class Fixer:
             sv = None
             for b in sorted(self.steady):
                 st = self.steady[b]
+                if st.get("wait") is not None:
+                    continue                       # kept over a restart, not yet confirmed: not in use
                 smp = st.get("smp")
                 sv = [round(st["lvl"] - st["lvl0"], 1),
                       round(smp[1] - st["lvl0"], 1) if smp is not None and smp[0] >= self.acc_m.t0 else None,
@@ -1508,7 +1538,11 @@ class Fixer:
             st["susp"] = len(last) == 3 and all(abs(x[1]) > STEADY_JUMP for x in last)    # a new count: not used from the first seconds
             jump = len(chk) >= 10 and all(abs(x[1]) > STEADY_JUMP for x in list(chk)[-10:])     # ten seconds of a new count
             q = st.get("q")
-            if off or q is not None:
+            w = st.get("wait")
+            why = None
+            if w is not None:
+                why = self._steady_wait(bit, st, w, chk, upto, jump)
+            elif off or q is not None:
                 by: dict = {}
                 for _, dv, ic in chk:
                     by.setdefault(ic, []).append(dv)
@@ -1521,7 +1555,6 @@ class Fixer:
                 m0 = _med(offs) if offs else 0.0
                 near = [m for m in offs if abs(m - m0) <= STEADY_DROP / 2.0]
                 alike = none_on and len(near) >= 2 and 2 * len(near) >= len(offs)
-                why = None
                 if jump or far:
                     why = "a new count"            # ten seconds of it, or every aircraft: dropped at once
                 elif alike:
@@ -1544,16 +1577,23 @@ class Fixer:
                     log.info("MLAT: a reference of %s agrees with its level again (in question for %d s) — the level is used as before",
                              self.names.get(bit, bit), int(upto - q["t0"]))
                     st.pop("q", None)
-                if why is not None:
-                    self.steady.pop(bit, None)
-                    self._st_s[bit].clear()
-                    chk.clear()
+            if why is not None:
+                self.steady.pop(bit, None)
+                self._st_s[bit].clear()
+                chk.clear()
+                if w is not None:
+                    self.c["steady_unkept"] += 1
+                    log.info("MLAT: the level of %s kept over the restart is not used (%s) — proving its clock steady again",
+                             self.names.get(bit, bit), why)
+                else:
                     self.c["steady_drop"] += 1
                     log.info("MLAT: the clock of %s has left its level (%s) — proving it steady again", self.names.get(bit, bit), why)
-                    st = None
+                st = None
         if upto < self._st_next.get(bit, 0):
             return
         self._st_next[bit] = upto + STEADY_STEP
+        if st is not None and st.get("wait") is not None:
+            return                                 # a kept level not yet confirmed: no samples move it
         by: dict = {}
         for e in reversed(self.hold[bit]):
             if upto - e[0] > STEADY_WIN:
@@ -1592,13 +1632,160 @@ class Fixer:
                      "when no reference aircraft is heard", self.names.get(bit, bit), len(near),
                      int((near[-1][0] - near[0][0]) / 60), int(max(x[1] for x in near) - min(x[1] for x in near)))
 
+    def _steady_wait(self, bit: int, st: dict, w: dict, chk, upto: int, jump: bool):
+        """A level kept over a restart, not yet confirmed (STKEEP_*): confirm it (the wait ends, None), leave it
+        waiting (None) or give the reason why it is not kept."""
+        by: dict = {}
+        for _, dv, ic in chk:
+            by.setdefault(ic, []).append(dv)
+        md = [_med(v) for v in by.values() if len(v) >= STKEEP_N]
+        if jump or (md and all(abs(m) > STEADY_JUMP for m in md)):
+            return "a new count"
+        if not md:
+            return None
+        on = [m for m in md if abs(m) <= STKEEP_TOL]
+        offs = [m for m in md if abs(m) > STEADY_DROP]
+        m0 = _med(offs) if offs else 0.0
+        near = [m for m in offs if abs(m - m0) <= STEADY_DROP / 2.0]
+        alike = len(near) >= 2 and 2 * len(near) >= len(offs)
+        if on and not (alike and len(near) > len(on)):
+            st.pop("wait", None)
+            self.c["steady_kept"] += 1
+            log.info("MLAT: the level of %s kept over the restart is confirmed (%d aircraft on it, %d ns off; %d s after the "
+                     "start) — the clock is steady as before, proven %d min ago", self.names.get(bit, bit), len(on),
+                     int(round(_med(on))), int(upto - w["t0"]), int(max(0.0, upto - st["since"]) / 60))
+            return None
+        if alike and len(offs) == len(md):
+            return "%d aircraft off by about %d ns and none on it" % (len(near), int(_med(near)))
+        w["dur"] += min(max(0.0, upto - w["t"]), STEADY_Q_GAP)
+        w["t"] = float(upto)
+        if w["dur"] >= STKEEP_WAIT_SEC:
+            return "no aircraft confirmed it in %d min" % int(STKEEP_WAIT_SEC / 60)
+        return None
+
+    def _keep_sig(self) -> list:
+        """What a kept level rests on besides the receiver itself: a change of any of it and the level is proven anew."""
+        return [STKEEP_V, self.names.get(self.main), STEADY_STEP, STEADY_WIN, STEADY_AC_SEC, STEADY_MIN_AC,
+                list(STEADY_PROVE), STEADY_TOL, STEADY_AVG, STEADY_DROP, STEADY_JUMP]
+
+    def steady_save(self, now: float):
+        """The steady clocks as they are, for the recorder's row (mlat_meta "steady_keep"): {"v", "sig", "rx": {id:
+        entry}} — per counter receiver the base of its offsets, the state, the level samples, the antenna places
+        the level rests on and the time.  A level that is waiting, in question or suspected keeps the entry made
+        before; one that is gone has none.  None: the keeping is switched off."""
+        if not self.keep_on:
+            return None
+        for b in self.cnt:
+            st = self.steady.get(b)
+            base = self.base.get(b)
+            if st is None or base is None:
+                self._keep.pop(b, None)
+                continue
+            if st.get("wait") is not None or st.get("q") is not None or st["susp"]:
+                continue
+            sm, sb = self.site.get(self.main), self.site.get(b)
+            if sm is None or sb is None:
+                self._keep.pop(b, None)
+                continue
+            smp = st.get("smp")
+            self._keep[b] = {
+                "saved": round(float(now), 1), "hz": self.hz[b], "base": int(base),
+                "lvl": round(st["lvl"], 2), "lvl0": round(st["lvl0"], 2), "t": round(st["t"], 2), "since": round(st["since"], 1),
+                "n": int(st["n"]), "r": round(st["r"], 6), "smp": None if smp is None else [round(smp[0], 1), round(smp[1], 2)],
+                "s": [[round(x[0], 1), round(x[1], 2), int(x[2])] for x in self._st_s[b]],
+                "site": [[round(v, 1) for v in sm], [round(v, 1) for v in sb]],
+            }
+        return {"v": STKEEP_V, "sig": self._keep_sig(), "rx": {self.names[b]: e for b, e in self._keep.items()}}
+
+    def steady_restore(self, row, now: float) -> int:
+        """At the start of the engine, before its first reply: the row of steady_save() as the recorder stored it.
+        Every level that may be kept is put back, waiting for its confirmation; the number of them.  Whatever is
+        wrong with the row: nothing is restored and the clock is proven anew, as before 2027."""
+        if not self.keep_on or not isinstance(row, dict):
+            return 0
+        rxs = row.get("rx")
+        if not isinstance(rxs, dict) or not rxs:
+            return 0
+        if row.get("v") != STKEEP_V or row.get("sig") != self._keep_sig():
+            log.info("MLAT: the steady clock is proven anew after this start (the saved level was made with other settings)")
+            return 0
+        n = 0
+        for b in self.cnt:
+            e = rxs.get(self.names[b])
+            if e is None:
+                continue
+            try:
+                why = self._keep_put(b, e, float(now))
+            except Exception as exc:               # noqa: BLE001 — a row that does not read: as if there were none
+                self.steady.pop(b, None)
+                self.base.pop(b, None)
+                self._st_s[b].clear()
+                self._keep.pop(b, None)
+                why = "the saved level does not read: %s" % exc
+            if why is None:
+                n += 1
+                st = self.steady[b]
+                log.info("MLAT: the steady clock of %s is kept over the restart (proven %d min ago, saved %d s ago, %d level "
+                         "samples) — its level is used once a reference aircraft agrees with it", self.names[b],
+                         int(max(0.0, now - st["since"]) / 60), int(st["wait"]["age"]), len(self._st_s[b]))
+            else:
+                log.info("MLAT: the steady clock of %s is proven anew after this start (%s)", self.names[b], why)
+        return n
+
+    def _keep_put(self, b: int, e: dict, now: float):
+        """One saved entry put back for counter receiver b, or the reason why not (nothing is changed then)."""
+        if b in self.base or b in self.steady:
+            return "the engine has already heard references"
+        fin = math.isfinite
+        age = now - float(e["saved"])
+        if not (-5.0 <= age <= STKEEP_MAX_SEC):
+            return "the level was saved %d min ago, more than %d" % (int(age / 60), int(STKEEP_MAX_SEC / 60)) if age > 0 \
+                else "the level was saved in the future"
+        if float(e["hz"]) != self.hz[b]:
+            return "another counter rate"
+        sm, sb = self.site.get(self.main), self.site.get(b)
+        if sm is None or sb is None:
+            return "an antenna place is not known yet"
+        if math.dist(sm, e["site"][0]) > STKEEP_SITE_M or math.dist(sb, e["site"][1]) > STKEEP_SITE_M:
+            return "an antenna place has changed"
+        base = e["base"]
+        if isinstance(base, bool) or not isinstance(base, int):
+            return "no base"
+        lvl, lvl0, t, since, r, cnt = float(e["lvl"]), float(e["lvl0"]), float(e["t"]), float(e["since"]), float(e["r"]), int(e["n"])
+        if not (fin(lvl) and fin(lvl0) and fin(t) and fin(since) and fin(r)) or r <= 0.0 or cnt < 1:
+            return "values that cannot be"
+        if not (since <= t <= float(e["saved"]) + 5.0):
+            return "values that cannot be"
+        smp = e.get("smp")
+        if smp is not None:
+            smp = (float(smp[0]), float(smp[1]))
+            if not (fin(smp[0]) and fin(smp[1])):
+                return "values that cannot be"
+        s = [(float(x[0]), float(x[1]), int(x[2])) for x in e["s"]]
+        if not (STEADY_PROVE[1] <= len(s) <= int(STEADY_HIST / STEADY_STEP) + 10):
+            return "too few or too many level samples"
+        if any(not (fin(x[0]) and fin(x[1])) for x in s) \
+                or any(s[i][0] <= s[i - 1][0] for i in range(1, len(s))) or s[-1][0] > float(e["saved"]) + 5.0:
+            return "level samples that cannot be"
+        g = max(0.0, now - t)
+        if g > STEADY_MAX or math.hypot(SIG_CNT_NS, r * g) > CLK_MAX_SIG:
+            return "no reference has agreed with the level for %d min: past its hold limit" % int(g / 60)
+        self.base[b] = base
+        self._st_s[b].clear()
+        self._st_s[b].extend(s)
+        self._st_chk[b].clear()
+        self.steady[b] = {"lvl": lvl, "lvl0": lvl0, "t": t, "since": since, "n": cnt, "susp": False, "r": r, "smp": smp,
+                          "wait": {"t0": now, "t": now, "dur": 0.0, "age": age}}
+        self._keep[b] = e
+        return None
+
     def _steady_line(self, bit: int, t: float):
         """The level of a clock proven steady at t: (offset, 0, t, sigma, seconds since the last agreeing reference),
         or None — not proven, its newest references disagree (a new count, or in question), or carried for more than
         STEADY_MAX."""
         st = self.steady.get(bit)
-        if st is None or st["susp"]:
-            return None
+        if st is None or st["susp"] or st.get("wait") is not None:
+            return None                            # … or kept over a restart and not yet confirmed (STKEEP_*)
         q = st.get("q")
         if q is not None and t - q["t"] <= STEADY_Q_HOLD:
             return None                            # the references disagree with it right now (STEADY_Q_*)
@@ -2237,6 +2424,10 @@ class Fixer:
                     break
                 except RuntimeError:               # the recorder thread added an aircraft meanwhile
                     continue
+        def keep_wait(b):
+            w = (self.steady.get(b) or {}).get("wait")
+            return None if w is None else int(max(0.0, time.time() - w["t0"]))
+
         def clock(b):
             if b not in self.cnt:
                 return None
@@ -2249,7 +2440,7 @@ class Fixer:
                            hold=round(hd[1]), hold_sig=round(hd[2]), hold_max=int(CLK_HOLD_MAX))
             # the steady clock (from 2026-12-30): proven since …, level from n samples, seconds since a reference agreed
             st = self.steady.get(b)
-            if st is not None:
+            if st is not None and st.get("wait") is None:
                 out = dict(out or {"t": st["t"], "n": 0, "ac": 0, "sig": None, "drift": None, "age": None},
                            steady={"since": round(st["since"]), "n": st["n"], "ref_age": round(max(0.0, now - st["t"])),
                                    "max": int(min(STEADY_MAX, math.sqrt(max(0.0, CLK_MAX_SIG ** 2 - SIG_CNT_NS ** 2)) / st["r"])),
@@ -2268,6 +2459,8 @@ class Fixer:
                            "why": self.why_site.get(b),
                            "bias": None if b not in self.gps else round(self.bias.get(b, 0.0), 1),
                            "bias_ac": self.bias_n.get(b),
+                           # from 2027-01-01: seconds a level kept over a restart has waited for its confirmation
+                           "keep_wait": keep_wait(b),
                            "clock": clock(b)}
                           for b in sorted(self.names)]
                          # the receivers MLAT_FIX_RX leaves out: listed, so that it is seen that they are connected

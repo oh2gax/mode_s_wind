@@ -4,9 +4,10 @@ Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY) and lists what is **New**, what has **Changed** and what is **Fixed**,
 one short line each: what is on the pages now, without the background. The technical history is in CHANGELOG.md.
 
-## v.01012027 — Shorter notes and guide descriptions; a quiet night is no fault for RX-02 either
+## v.01012027 — MLAT positions go on over a restart; shorter notes and guide descriptions; a quiet night is no fault for RX-02 either
 
 **Changed**
+- Own MLAT positions: the steady clock is kept over a restart of the service and used again once a reference aircraft agrees with it (before: proven anew, 20 minutes or more); the status line says *waiting for a reference after the restart* meanwhile.
 - What's new: shorter lines — what has changed on the pages, without the background.
 - User guides: each guide is described in a few lines — what it covers and what is new in it.
 - Statistics, system health: the **Feed RX-02** dot also stays green and says *Quiet sky* when no aircraft is in its range.

@@ -911,6 +911,10 @@
     const heard = rf ? `In the last ${rf.sec} seconds ${rf.heard} aircraft were heard by ${nm} and ${rn} together; ${rf.pos} of them broadcast a position, ${rf.good} one that can set the clock. ` : '';
     const cause = !rf || rf.heard < 3 ? 'quiet sky' + (rf && rf.heard ? ` (${rf.heard} aircraft heard)` : '')
       : !rf.good ? `no usable positions (${rf.heard} aircraft heard)` : `only ${rf.good} of the ${rf.heard} aircraft usable`;
+    // from 2027-01-01: the service was restarted and the level of the steady clock was kept over it — it is used
+    // again once a reference aircraft has agreed with it (some ten seconds by day; at night as long as the sky is empty)
+    if (rx.keep_wait != null) return { cls: 'wait', text: '<b>Steady clock:</b> waiting for a reference after the restart' + (!ck || ck.age == null || ck.age > 15 ? ` · ${cause}` : ''),
+      title: heard + `${nm}’s clock was proven steady before the restart of the service ${clkDur(rx.keep_wait)} ago, and its level was kept. The level is used again as soon as one reference aircraft agrees with it; until then the positions need reference aircraft, as after any start.` };
     if (ck && ck.hold != null && ck.hold >= 20 && (ck.age == null || ck.age > 15)) {
       if (ck.steady) return { cls: 'held', short: `level held ${clkDur(ck.hold)}`, text: `<b>Clock:</b> level held ${clkDur(ck.hold)}${ck.hold_max ? ' of ' + clkDur(ck.hold_max) : ''} · ${cause}`,
         title: heard + `${nm}’s clock runs on an external reference and has proven steady, so its level is held and the positions go on (for at most ${clkDur(ck.hold_max)}).` };
@@ -998,6 +1002,8 @@
         (r.clock.steady && r.clock.steady.q ? ` · <span class="mst-warn" title="The references disagree with the held level at the moment (${r.clock.steady.q.n} aircraft off it by about ${r.clock.steady.q.off} ns, alike, and none on it) — most often aircraft at the edge of this receiver’s reception, whose replies arrive late. The level is not used until one agrees again; only if this lasts ${Math.round(r.clock.steady.q.max / 60)} minutes is the clock taken to have moved">level in question</span>` : '') +
         (r.clock.weak ? ' · <span class="mst-warn" title="Too few replies, too short a stretch or too much scatter for a position fix">too weak for a fix</span>' : '') +
         (r.clock.age > 30 ? ` · <span class="mst-warn" title="No other aircraft with a usable position has been heard together with this receiver since then: no position fixes meanwhile">no reference for ${Math.round(r.clock.age)} s</span>` : '');
+      // from 2027-01-01: the level of its steady clock kept over a restart, not yet confirmed by a reference aircraft
+      if (r.keep_wait != null) stt += ` · <span class="mst-warn" title="The service was restarted ${clkDur(r.keep_wait)} ago. This receiver’s clock was proven steady before it and its level was kept; the level is used again as soon as one reference aircraft agrees with it">kept level waiting for a reference</span>`;
       return `<tr><td>${esc(String(r.id).replace(/^MODES-/, ''))}</td><td>${r.gps ? 'GPS' : 'counter'}</td><td>${stt}</td></tr>`;
     }).join('') + '</tbody>';
     const tried = c.tried || 0;
@@ -1226,7 +1232,9 @@
   // A restart loses what the engine holds in memory — above all the proof that the clock is steady, which then
   // takes some twenty minutes of three reference aircraft.  The server gives the times of its starts in the period
   // (d.starts); each is drawn as a thin dashed line with a small mark on top at the step it fell in, and named in
-  // the tooltip of that step — so that a block of "no clock" after it explains itself.
+  // the tooltip of that step — so that a block of "no clock" after it explains itself.  From 2027-01-01 the
+  // engine keeps the proof over a restart (collector/mlat_fix.py, STKEEP_*): the level is used again once a reference
+  // aircraft has confirmed it, and only a level that may not be kept is proven anew.
   const ckStartMarks = (starts, rows, step) => {
     const out = [];
     (starts || []).forEach(t => {
@@ -1251,7 +1259,7 @@
       });
       g.restore();
     } };
-  const ckMarkFooter = ch => items => { const i = items && items.length ? items[0].dataIndex : -1; return (ch.$marks || []).filter(m => m.i === i).map(m => m.txt + ' — a steady clock is proven again after it'); };
+  const ckMarkFooter = ch => items => { const i = items && items.length ? items[0].dataIndex : -1; return (ch.$marks || []).filter(m => m.i === i).map(m => m.txt + ' — a steady clock is kept over it once a reference aircraft confirms its level'); };
   function ckDraw() {
     const d = CKW.data, note = $('mlm-ckw-n');
     if (!d || typeof Chart === 'undefined') return;

@@ -267,6 +267,8 @@ class Recorder:
         self._lock = threading.Lock()
         self._db = None
         self.fix = None                            # position fixes (collector/mlat_fix.py, from 2026-11-19)
+        self._keep_js = None                       # the steady_keep row as last written (from 2027-01-01)
+        self._keep_err = False
 
     # ── from the merger (collector thread) ──────────────────────────────
     def put(self, t: float, hx: str, st: list) -> None:
@@ -286,6 +288,7 @@ class Recorder:
             log.error("MLAT recorder not started: %s", exc)
             return
         self._sites()
+        self._steady_restore()
         self._raw_scan()
         log.info("MLAT recorder started: %s%s; raw files in %s (cap %.0f GB), summaries in %s",
                  " + ".join(self.rxs[b].id for b in sorted(self.rxs)),
@@ -751,8 +754,43 @@ class Recorder:
                        None if hi is None else round(hi, 1))
                 self.minutes.append(row)
                 self._db.execute("INSERT OR REPLACE INTO mlat_min VALUES (?,?,?,?,?,?,?,?,?)", row + (extra,))
+        self._steady_save(now)
         self._db.commit()
         self.min_n, self.min_res, self.min_low, self.min_t0 = Counter(), {}, Counter(), t0
+
+    # ── the steady clock kept over a restart (from 2027-01-01) ──────────
+    # A restart makes a new engine, and the clock of a counter receiver had to be proven steady again (20 minutes
+    # with three reference aircraft; hours at night).  The engine's steady clocks are therefore stored with each
+    # minute — row "steady_keep" of mlat_meta, in the minute's own commit, so that a kill or a crash is covered as
+    # well as a clean stop — and handed back at the start, before the first reply.  What may be kept, and the
+    # waiting for a reference aircraft before a kept level is used: mlat_fix.steady_restore().  An error on
+    # either side costs nothing but the keeping: the clock is proven anew.
+    def _steady_save(self, now: float) -> None:
+        """The row is written when it has changed (once a minute while a level is in use); the caller commits."""
+        if self.fix is None:
+            return
+        try:
+            row = self.fix.steady_save(now)
+            if row is None:
+                return                             # MLAT_STEADY_KEEP = False
+            js = json.dumps(row, separators=(",", ":"))
+            if js != self._keep_js:
+                self._db.execute("INSERT OR REPLACE INTO mlat_meta (k, v) VALUES (?, ?)", ("steady_keep", js))
+                self._keep_js = js
+        except Exception as exc:                   # noqa: BLE001
+            if not self._keep_err:
+                self._keep_err = True
+                log.warning("MLAT: the steady clock could not be saved for a restart (%s)", exc)
+
+    def _steady_restore(self) -> None:
+        if self.fix is None:
+            return
+        try:
+            row = self._meta("steady_keep")
+            if row:
+                self.fix.steady_restore(row, time.time())
+        except Exception as exc:                   # noqa: BLE001
+            log.warning("MLAT: the saved steady clock was not read (%s) — it is proven anew", exc)
 
     # ── the raw files ───────────────────────────────────────────────────
     def _raw_add(self, t: float, data: bytes, st: tuple) -> None:

@@ -96,7 +96,9 @@
   // A restart loses what the engine holds in memory — above all the proof that the clock is steady, which then
   // takes some twenty minutes of three reference aircraft.  The server gives the times of its starts in the period
   // (d.starts); each is drawn as a thin dashed line with a small mark on top at the step it fell in, and named in
-  // the tooltip of that step — so that a block of "no clock" after it explains itself.
+  // the tooltip of that step — so that a block of "no clock" after it explains itself.  From 2027-01-01 the
+  // engine keeps the proof over a restart (collector/mlat_fix.py, STKEEP_*): the level is used again once a reference
+  // aircraft has confirmed it, and only a level that may not be kept is proven anew.
   const startMarks = (starts, rows, step) => {
     const out = [];
     (starts || []).forEach(t => {
@@ -121,7 +123,7 @@
       });
       g.restore();
     } };
-  const markFooter = ch => items => { const i = items && items.length ? items[0].dataIndex : -1; return (ch.$marks || []).filter(m => m.i === i).map(m => m.txt + ' — a steady clock is proven again after it'); };
+  const markFooter = ch => items => { const i = items && items.length ? items[0].dataIndex : -1; return (ch.$marks || []).filter(m => m.i === i).map(m => m.txt + ' — a steady clock is kept over it once a reference aircraft confirms its level'); };
   function chart(key, id, type, labels, datasets, opt = {}) {
     const C = COL();
     const cfg = { type, data: { labels, datasets: datasets.map(d => Object.assign(type === 'line' ? { borderWidth: 2, pointRadius: 0, tension: 0, spanGaps: false } : { borderWidth: 0, borderRadius: 2 }, d)) },
