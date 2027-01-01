@@ -69,6 +69,16 @@ DECODE_MIN_EHS = 8            # EHS aircraft in 10 min before "no / few winds" i
 # stored, so how many entries it holds in a quiet minute is not known yet.
 QUIET_LIST_SEC = 15
 QUIET_LIST_MAX = 5
+# The same for the other receivers (from 1 Jan 2027).  A receiver with a readsb status (status_url: its
+# stats.json is read once a minute — the aircraft it tracks itself) went "Silent for 72 s" 6–19 times a night:
+# RX-02 on 232 occasions from 12 Dec 2026 to 1 Jan 2027, 214 of them between 21 and 05 UTC, the longest 93
+# minutes.  When that status has answered within QUIET_X_SEC and holds at most QUIET_LIST_MAX aircraft, the
+# silence is the sky's and the dot stays green.  Its own list cannot tell a quiet sky from a receiver that
+# hears nothing any more (antenna, radio), so a quiet sky is believed for QUIET_X_MAX_SEC only — a little over
+# the longest silence seen; after that the dot is amber and says so.  A receiver without such a status
+# (another Radarcape: its status page has no aircraft count) is judged as before.
+QUIET_X_SEC = 150             # two rounds of the status and a slow answer: one failed round does not end it
+QUIET_X_MAX_SEC = 2 * 3600
 DECODE_FEW_SEC = 30 * 60      # "few winds" warns only after this long (from 13 Nov 2026): it fired for
 #   3–20 min around 02–03 UTC on most mornings (28 Oct – 13 Nov 2026) — a handful of aircraft,
 #   one or two of them night arrivals with a jammed GNSS whose winds are rightly rejected
@@ -430,6 +440,25 @@ def _rx_list(now: float) -> tuple:
     return answers, n, bool(answers and n is not None and n <= QUIET_LIST_MAX)
 
 
+def _x_list(p: dict, now: float) -> tuple:
+    """(answers, aircraft, quiet) of another receiver's own status (readsb's
+    stats.json, collector/multirx.py run_status, once a minute): answers = a
+    good read within QUIET_X_SEC (one failed round is let pass, a second is not); aircraft = those it
+    tracks itself, with and without a position (None when it has no such
+    status); quiet = answers with at most QUIET_LIST_MAX aircraft (from
+    2027-01-01)."""
+    rs = p.get("readsb")
+    if not isinstance(rs, dict):
+        return False, None, False
+    a, b = rs.get("ac_pos"), rs.get("ac_nopos")
+    n = None
+    if isinstance(a, (int, float)) or isinstance(b, (int, float)):
+        n = int(a or 0) + int(b or 0)
+    age = rs.get("age")
+    answers = isinstance(age, (int, float)) and age < QUIET_X_SEC      # age: since the last good read
+    return answers, n, bool(answers and n is not None and n <= QUIET_LIST_MAX)
+
+
 def _quiet_text(age) -> str:
     return f"Quiet sky — last message {_ago(age)} ago" if age is not None else "Quiet sky — no messages yet"
 
@@ -542,7 +571,20 @@ def _extra_rx_items(items: dict, now: float, up: float) -> list:
             if ck["state"] == "nogps" or gps_red:           # a Radarcape without GPS time / with a GPS fault
                 st, text = "warn", text + (", no GPS time" if ck["state"] == "nogps" else ", GPS fault")
         else:
-            st, text = "warn", f"Silent for {_ago(age)}" + (f" — {f['err']}" if f["err"] else "")
+            # silent: the sky or the receiver?  Its own status says (from 2027-01-01, see QUIET_X_SEC above)
+            answers, n_list, quiet = _x_list(p, now)
+            if f["down_sec"] is not None and f["down_sec"] >= 30:
+                answers = quiet = False             # no connection: not the sky
+            if quiet and age < QUIET_X_MAX_SEC:
+                st, text = "ok", _quiet_text(age)
+                det.append(_quiet_detail(n_list))
+            elif quiet:
+                st, text = "warn", f"Silent for {_ago(age)} — the receiver answers but has heard nothing: its antenna or radio?"
+                det.append(_quiet_detail(n_list))
+            elif answers and n_list is not None:
+                st, text = "warn", f"Silent for {_ago(age)} although the receiver answers ({n_list} aircraft in its list) — its feed connection?"
+            else:
+                st, text = "warn", f"Silent for {_ago(age)}" + (f" — {f['err']}" if f["err"] else "")
         text = text[:1].upper() + text[1:]
         items[key] = {"key": key, "label": label, "title": title, "state": st, "text": text, "detail": det}
         keys.append(key)

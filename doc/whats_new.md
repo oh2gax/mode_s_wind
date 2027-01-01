@@ -2,79 +2,86 @@
 
 Short notes for users of the web pages, newest first. Each version is one day of
 development (v.DDMMYYYY) and lists what is **New**, what has **Changed** and what is **Fixed**,
-one line each, as things stand at the end of that day. The technical history is in CHANGELOG.md.
+one short line each: what is on the pages now, without the background. The technical history is in CHANGELOG.md.
 
-## v.31122026 — MLAT: the first night on the held clock; restarts marked on the clock charts; the hold limit in words, a Type column, tidier labels
-
-**New**
-- MLAT: the **first whole night on the held clock** (30–31 Dec). From the evening's proof to the morning no position attempt was lost for want of RX-02's clock (the night before: 26 %), with a quarter more positions; in the three quietest hours, where there would have been none, about 10 000.
-- MLAT clock charts (Charts view, phone app, the map's Clock chart window): a **mark at each restart of the service**, named in the tooltip. A restart loses the proof that RX-02's clock is steady, so a stretch of *no clock* after it explains itself.
+## v.01012027 — Shorter notes and guide descriptions; a quiet night is no fault for RX-02 either
 
 **Changed**
-- MLAT tab and the phone app: the receivers table says **how long a steady clock can be held** — *steady · holds up to 6 h* — and the status line counts against it: *Clock: level held 15 min of 6 h*.
-- MLAT tab, Traffic window: the aircraft **type has its own column**, so callsigns and types stand in line (also in the *Flights* list).
+- What's new: shorter lines — what has changed on the pages, without the background.
+- User guides: each guide is described in a few lines — what it covers and what is new in it.
+- Statistics, system health: the **Feed RX-02** dot also stays green and says *Quiet sky* when no aircraft is in its range.
+
+**Guides:** Statistics guide 1.41.
+
+## v.31122026 — MLAT: restarts marked on the clock charts, the hold limit shown, a Type column, tidier labels
+
+**New**
+- MLAT clock charts (Charts view, phone app, the map's Clock chart window): a **small mark at each restart of the service**, named in the tooltip.
+
+**Changed**
+- MLAT tab and the phone app: the receivers table says **how long a steady clock can be held** (*steady · holds up to 6 h*).
+- MLAT tab: the aircraft **type has its own column** in the Traffic and Flights lists.
 
 **Fixed**
-- MLAT tab and the phone app: an aircraft that had **stopped sending positions** (orange) showed only *measured 2.7 km from its ADS-B position*, an older value. The label now says *sends no ADS-B position* (or *reports position unavailable (TC 0)*) and marks the value as *measured … earlier*; in the lists it is dimmed.
-- MLAT tab and the phone app: the **receivers' markers** and names lay over an aircraft's label; they are now under it, and labels keep clear of them.
-- MLAT tab, map: the **Traffic and Clock chart windows forgot their place** when the page was closed or reloaded while another view (Charts, Recorder) was showing, and opened in the top left corner. They now keep it.
+- MLAT tab and the phone app: the label of an aircraft that has **stopped sending positions** now says so.
+- MLAT tab and the phone app: the **receivers' markers** are drawn under the aircraft labels.
+- MLAT map: the **Traffic and Clock chart windows keep their place**.
 
-**Guides:** Statistics guide 1.40 and Mobile guide 2.05 (the clock that is held for hours: the status line, the info label, the Clock chart window, the clock charts with the restart marks), Own multilateration study log 1.15 (the GPS-disciplined reference, the held level, the first whole night).
+**Guides:** Statistics guide 1.40, Mobile guide 2.05, Own multilateration study log 1.15.
 
 ## v.30122026 — Own positions through the quiet hours: RX-02's clock on a GPS reference
 
 **New**
-- RX-02's receiver now runs on a **GPS-disciplined 10 MHz reference** (from the evening of 29 Dec). Its clock no longer drifts: over the first night it stayed within the measuring noise for nearly 15 hours.
-- MLAT: a clock that has proven steady is **held at its level when no reference aircraft is heard**, for up to six hours instead of three minutes. On the first night the share of position attempts lost for want of a clock fell from 26 % to under 1 %, with 29 % more positions, as accurate as the others. When the reference aircraft disagree with the level it is put *in question* and not used until one agrees again; it is let go only if that lasts ten minutes.
+- RX-02 runs on a **GPS-disciplined 10 MHz reference**: its clock no longer drifts.
+- MLAT: a clock that has proven steady is **held when no reference aircraft is heard**, for up to six hours instead of three minutes, so the positions go on through the quiet hours.
+- MLAT tab and the phone app: a **clock status line** with a coloured dot at the top of the position fixes window.
+- MLAT map: a **Clock chart window** (tick *Clock chart*) — how the position attempts were clocked, for the last hour or 24 hours.
+- MLAT Charts: a chart of **the steady clock's level**; the clock bars show the **held share** and the **longest hold**.
 
 **Changed**
-- MLAT tab and the phone app: the receivers table says *steady* for such a clock and *level held 15 min without a reference* while it is carried; the framed line under the table says the same, in minutes and hours.
-- MLAT tab and the phone app: a **clock status line** at the top of the position fixes window, always there, with a coloured dot — *Clock: set by 7 aircraft* (green), *Clock: level held 15 min · quiet sky* or *· no usable positions (9 aircraft heard)* (teal), *Clock: carried 45 s*, *… · too weak for some replies* or *… · held level in question* (amber), *No clock: no positions with RX-02* (red). The map itself shows nothing new.
-- MLAT tab, map: the **selected aircraft keeps its info text** (before only under the mouse), and the text is now an **extended label** as on the Live Map and the Windshear map — a framed label with a leader line, in the aircraft's colour. The words and values are as before, with three additions: the **ground speed** of our own track beside the one the aircraft reports, the **track's state** with its motion check (*resolved · motion 20 m/s*), and — only while RX-02's clock is held or carried — **the clock** (*clock: level held 15 min*).
-- MLAT tab, map: a **Clock chart window** (tick *Clock chart*) — the Charts view's picture of RX-02's clock beside the map: the share of the position attempts made on a fitted line, carried, on the held level, and lost for want of a clock. The last hour by the minute or 24 hours; moved, resized and minimized like the Traffic window.
-- MLAT tab and the phone app: an aircraft that sends position messages with type code 0 is tagged **position unavailable (TC 0)** (before *no position · says so*), one that sends none **no ADS-B position**; the info label says *reports position unavailable (TC 0)*.
-- MLAT Charts: a new chart of **the steady clock's level against GPS time** — a flat band while the clock keeps GPS rate. The clock bars show the carried share in two (*carried, up to 3 min* and *level held*), with the **longest hold** of each step under them; the day table has *Level held* and *Longest hold*. These begin with this version: earlier days have no values.
+- MLAT map: the **selected aircraft keeps its info label**, now an extended label as on the Live Map, with the ground speed, the track's state and the clock added.
+- MLAT tab and the phone app: the tags **position unavailable (TC 0)** and **no ADS-B position** for aircraft without a position of their own.
 
 **Fixed**
-- MLAT tab, map: the first click on the map could miss its aircraft, because the page scrolled a little under the mouse when the map reached below the window.
+- MLAT map: the first click on the map could miss its aircraft.
 
 ## v.29122026 — Climate: a day or a storm against the normal; the runway in use on every Windshear chart; a short map bar with a Settings window; more values in Wind TW
 
 **New**
-- Sounding page, Climate: **click a day** of the year panel, or **drag over several days**, and they are drawn against the normal: ◆ marks by hour, by month and by runway, the days' wind reports as dots on the wind diagram, and a line with their numbers and the day's rank (*the highest of 81 days*). ← → another day, Shift + ← → longer or shorter, Esc lets go; a button opens the days in Time–height.
-- Windshear page and the phone app: the **runway in use** along the top of every chart (ACI, WS, EDR, ST and the boundary layer's Wind and T) — a bar in the runway's colour and *RWY 15* where it changes, *RWY 15+22* when two directions are landed on in turn.
+- Sounding page, Climate: **click a day** of the year panel, or **drag over several days**, to draw them against the normal.
+- Windshear page and the phone app: the **runway in use** along the top of every chart.
 
 **Changed**
-- Windshear page: the bar over the map is **short** — the traffic button, EDR and *All / App / Dep*, Wind, XW, WR / ACI and Apch Hist. The other options (Vec, Lbl, Hist, Hover, the map style, ATC lbl, Rings) and the traffic count are in a **Settings** window that opens under the bar; the buttons work as before.
-- Windshear page: the **More** button is now **Heights** (in the Settings window, under *Wind on the finals*).
-- Windshear page: with the Approach History open, the full-width chart ends beside it instead of lying over its right side.
-- Windshear page, **Wind TW**: a value with its height at 1 000 / 2 000 / 3 000 ft wherever there is tailwind, and at the strongest piece of the final (marked *max*) — before, only the one strongest value. **Heights** now works in TW too.
+- Windshear page: a **short bar** over the map; the other options are in a **Settings** window.
+- Windshear page: the **More** button is now **Heights**, in the Settings window.
+- Windshear page: the full-width chart ends beside the open Approach History.
+- Windshear page, **Wind TW**: values at 1 000 / 2 000 / 3 000 ft and at the strongest piece of the final; **Heights** works in TW too.
 
-**Guides:** Sounding guide 3.19 (a day or a storm against the normal), Windshear guide 2.65 (the runway in use, the Settings window, Wind TW) and Mobile guide 2.04 (the runway in use).
+**Guides:** Sounding guide 3.19, Windshear guide 2.65, Mobile guide 2.04.
 
 ## v.28122026 — Climate view; one day at half width; a quiet night is no longer a fault; turbulence fix
 
 **New**
-- Sounding page: the **Climate** view — what is normal here. One measure at a time (turbulence, ACI, windshear reports, go-arounds, landings, runway in use, low-level jet, inversion, surface wind, gust) as a year at a glance, by hour of the day, by month, by runway and in a wind diagram (direction × speed, for all landings or one runway).
+- Sounding page: the **Climate** view — what is normal here, one measure at a time: through the year, by hour, by month, by runway and by wind.
 
 **Changed**
-- Sounding page: the **Calendar** button now stands after Mast, followed by Climate.
-- Windshear page: the charts (ACI, WS, EDR, BL, ST) can show **1 d** also at half width (before up to 12 h).
-- Statistics, system health: when no aircraft is in range the **Feed** dot stays green and says *Quiet sky* (before amber after 30 s and red after 10 min, as on four nights in December).
+- Sounding page: the **Calendar** button stands after Mast, followed by Climate.
+- Windshear page: the charts can show **1 d** also at half width.
+- Statistics, system health: with no aircraft in range the **Feed** dot stays green and says *Quiet sky*.
 
 **Fixed**
-- Turbulence (EDR): a single reply with a wrong ground speed could turn a calm landing or departure into *severe* (a landing in fog on 17 Dec showed EDR 1.06). Such a reply is now left out; the five stored flights concerned are computed again at the first start.
+- Turbulence (EDR): a single reply with a wrong ground speed could turn a calm landing or departure into *severe*.
 
-**Guides:** Sounding guide 3.18 (the Climate view), Windshear guide 2.61, Statistics guide 1.39 (a quiet sky), Own multilateration study log 1.14 (the receiver that moved indoors: its clock before and after).
+**Guides:** Sounding guide 3.18, Windshear guide 2.61, Statistics guide 1.39, Own multilateration study log 1.14.
 
 ## v.27122026 — Windshear page: more wind heights on the finals; the alert log survives a restart
 
 **New**
-- Windshear map: the **More** button (after *XW*, with *Wind HW*) — a wind value at every 200-ft height of the final that fits, each with its height (*+3 1200 ft*). Zoom in to see them all.
+- Windshear map: the **More** button — a wind value at every 200-ft height of the final that fits.
 
 **Fixed**
-- Windshear Alert log: after a restart of the server it showed only the go-arounds. The alerts of the last 24 hours are now kept.
-- Windshear map: on windows about 1400 to 1530 px wide the button bar lay over the zoom buttons.
+- Windshear Alert log: the alerts of the last 24 hours are kept over a restart of the server.
+- Windshear map: the button bar no longer lies over the zoom buttons on mid-width windows.
 
 **Guides:** Windshear guide 2.60.
 

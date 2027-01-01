@@ -631,9 +631,14 @@ async function loadStarts() {
       return `<div class="maint-stat-row" style="${cols}"><span>${t}</span><span>${_startsDown(s)}</span>` +
              `<span title="${esc(by[1])}"${own ? '' : ' style="color: var(--amber, #f59e0b); font-weight: 600"'}>${by[0]}</span><span>${esc(s.info || '')}</span></div>`;
     }).join('') : `<div class="maint-stat-row" style="${cols}"><span>none recorded yet</span></div>`;
+    // ten rows in view, the older ones by scrolling (1 Jan 2027).  The height is taken from the rows themselves, since a
+    // long detail can wrap; while the section is not laid out yet the rows measure 0, and a fixed height stands in
+    const rw = box.children, h10 = rw.length > 10 ? rw[10].offsetTop - rw[0].offsetTop : 0;
+    box.style.maxHeight = rw.length > 10 ? (h10 > 0 ? h10 + 'px' : '17rem') : '';
+    box.scrollTop = 0;
     const sys = rows.filter(s => s.kind !== 'deploy').length;
     hint.textContent = rows.length
-      ? `${rows.length} start${rows.length === 1 ? '' : 's'} listed, ${sys} not made by update.sh. Recorded from 31 Dec 2026; a deploy is recognised from the first run of the update.sh that came with this list.`
+      ? `${rows.length} start${rows.length === 1 ? '' : 's'} listed${rows.length > 10 ? ' (ten in view, scroll for the older ones)' : ''}, ${sys} not made by update.sh. The last 50 are shown. Recorded from 31 Dec 2026; a deploy is recognised from the first run of the update.sh that came with this list.`
       : 'The list begins with the next start of the service.';
   } catch (e) {
     box.innerHTML = `<div class="maint-stat-row" style="${cols}"><span>Error: ${e.message}</span></div>`;

@@ -8,6 +8,38 @@ This file keeps the technical detail of every change; `doc/whats_new.md` is its 
 
 ---
 
+## v.01012027 — 2027-01-01 (What's new and the User guides list in a shorter form; Maintenance page: the list of starts shows the last 50, ten rows in view; system health: a quiet sky is not a fault for the other receivers either; the Statistics guide 1.41)
+
+### What's new: shorter lines (`doc/whats_new.md`)
+
+- On the user's word: no results of data-checks, no earlier wrong values, no dates of when something was connected — only what has changed on the pages, one short line each. The document's opening lines say so.
+- The entries v.27122026 to v.31122026 rewritten in this form (8 900 → 4 100 characters). Left out: the 31 Dec line on the first whole night on the held clock (a result, not a change on the pages — it is in this file and in the multilateration study log), the figures of the first night on the GPS reference, the old label text of an aircraft that had stopped sending positions, the words of each status-line state, and what the guides' new versions contain (the **Guides** line gives the guide and its version only). The title of v.31122026 follows.
+- The entries before 27 Dec are unchanged.
+
+### User guides list: short descriptions (`doc/guides.md`)
+
+- Each guide now has one or two sentences on what it gives, at most six short bullets on what is in it, and one **New in x.y** line for the latest version only (53 → 13 kB; *MODE-S Wind on a phone* from 21 lines to 8). The rule is written at the top of the file. The version-by-version *New in* lines that were here are in this file's entries and in the documents themselves.
+- Titles and key lines (`file`, `version`, `date`, `pages`, `open`) are untouched: checked with the site's own parser (`web/whats_new.py`, `_parse_guides`) — 18 guides, everything but the description identical; `_parse_notes` reads 57 entries and the version v.01012027.
+
+### Maintenance page: the list of starts scrolls (`web/app.py`, `web/templates/maintenance.html`, `static/js/maintenance.js`, `doc/tech/maintenance.md`, `doc/tech/api.md`)
+
+- The list holds the last 50 starts (was 60) and shows ten rows; the older ones are reached by scrolling. The height is taken from the first ten rows themselves, because a long detail wraps to a second line; a refresh returns the list to its top.
+- `t_starts_scroll.js` 15 of 15, with the section's markup and script cut out of the delivered files (50, 11, 10, 3 and no starts; wrapped rows; the list filled while the section is not laid out).
+
+### System health: a quiet sky is not a fault for the other receivers either (`web/api/health.py`, `doc/tech/statistics.md`)
+
+- From the data-check of 1 Jan: the **Feed RX-02** dot went amber with *Silent for 72 s* 6–19 times a night — 232 times from 12 Dec 2026 to 1 Jan 2027, 214 of them between 21 and 05 UTC, the longest silence 93 min — while the main receiver's dot has had none since the quiet-sky rule of 28 Dec.
+- `_x_list()`: a receiver with a readsb status (`status_url`; its `stats.json` is read once a minute) is quiet when that read is at most `QUIET_X_SEC` (150 s) old and it tracks at most `QUIET_LIST_MAX` (5) aircraft itself. The dot then stays green, *Quiet sky — last message … ago*, with the count in the details. One failed round of the status is let pass; a second is not.
+- Its own list cannot tell an empty sky from a receiver that hears nothing any more (antenna, radio), so the quiet sky is believed for `QUIET_X_MAX_SEC` (2 h) only; after that amber, *Silent for … — the receiver answers but has heard nothing: its antenna or radio?*. With more aircraft in its list: amber, *… although the receiver answers (N aircraft in its list) — its feed connection?*. No connection for 30 s, a status not read, no status (another Radarcape), no frame yet, a station off: unchanged.
+- The main receiver's dot and the receiver row's dots on the page are not touched.
+- `t_quiet_x.py` 21 of 21 with made-up receivers (quiet at 72 s and at 93 min, 5 and 6 aircraft, two hours, a failed round, no connection, no status, another Radarcape), and 18 cases without a quiet sky answered word for word as by the old module. Not yet seen on a live quiet night.
+
+### Guides: Statistics guide 1.41 (`doc/Statistics_User_Guide.pdf`, `doc/guides.md`)
+
+- The Feed RX-02 row of the health table and the paragraph *A quiet sky is not a fault*: the rule for the other receivers, the two-hour limit and why. 31 pages. Source zip in `tmp_files\Guide_sources\`.
+
+---
+
 ## v.31122026 — 2026-12-31 (MLAT: the first night on the held clock checked against the records and a replay; the map's label for an aircraft that has stopped sending positions, the hold limit in words, the receivers' markers under the labels, a Type column in the Traffic lists, the windows keep their place; the starts of the service recorded and marked on the clock charts; the Statistics guide 1.40, the Mobile guide 2.05, the multilateration study log 1.15)
 
 ### The first whole night on the held clock (data-check; no code)

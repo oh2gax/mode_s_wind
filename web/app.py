@@ -3580,7 +3580,7 @@ def create_app(
         if not _maint_auth_required(data):
             return jsonify({"error": "Unauthorized"}), 401
         from collector import starts as _starts, health as _hb
-        rows = _starts.recent()[-60:][::-1]
+        rows = _starts.recent()[-50:][::-1]            # the last 50, newest first (1 Jan 2027: was 60)
         return jsonify({"now": time.time(), "started": _hb.STARTED, "starts": rows})
 
     @app.route("/api/maintenance/msgstats/purge", methods=["POST"])
